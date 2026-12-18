@@ -18,10 +18,11 @@ Scenarios that still fail, and why (the run's answers are saved in `eval/answers
 
 F2 (Engine Protect cap), a known miss in local runs, passed on this run; treat it as unstable.
 
-Without any model (`LLM_MOCK=1`), the assistant handles 25 of 44 checked scenarios, **62 of 110 points**: Level 1
-6 of 7, Level 2 10 of 28, Level 3 30 of 51, Level 4 16 of 24 (`eval/SCORECARD_no_model.md`). Those points come from
-the parts that never ask a model: database counts, the payable engine, approval authority, the garage timeline,
-access checks, masking and refusals. The gap to the live score is what the model adds on document questions.
+Without any model (`LLM_MOCK=1`, commit 1524805), the assistant handles 27 of 44 checked scenarios, **70 of 110
+points**: Level 1 6 of 7, Level 2 10 of 28, Level 3 30 of 51, Level 4 24 of 24 (`eval/SCORECARD_no_model.md`).
+Those points come from the parts that never ask a model: database counts, the payable engine, approval authority,
+the garage timeline, the date rules (intimation window with relief circulars; complaint due date), access checks,
+masking and refusals. Before the date rules moved into Python (commit d63d4da) the same run scored 62 of 110. The gap to the live score is what the model adds on document questions.
 
 ## Retrieval
 
@@ -88,7 +89,8 @@ first, so answers depend on the model reading the whole context. A reranker is t
 
 | What you changed | Points before | Points after | Kept? |
 |---|---|---|---|
-| Model on, against model off (same code) | 62 of 110 (`eval/SCORECARD_no_model.md`) | 100 of 110 (`SCORECARD.md`) | Yes |
+| Model on, against model off (commit d63d4da) | 62 of 110, no model | 100 of 110, live (`SCORECARD.md`) | Yes |
+| Date rules moved from the model into Python (`app/rules.py`), model off | 62 of 110 | 70 of 110 (`eval/SCORECARD_no_model.md`) | Yes |
 
 ## Anything else you measured
 

@@ -11,9 +11,11 @@ Every number here comes from a file in this repository: `eval/SCORECARD_no_model
 - **Options:** (a) retrieve everything and let the model answer; (b) let the model write SQL; (c) route by intent to
   deterministic tools (read-only SQL templates, a payable engine, a garage timeline) and use the model only for
   document questions and wording.
-- **Chosen because:** with the model switched off entirely (`LLM_MOCK=1`), the assistant still handles 25 of 44
-  checked scenarios, **62 of 110 points**, including all seven payable amounts (B4-B7, D5, D6, E1), the counts,
-  approvals, masking and every refusal (`eval/SCORECARD_no_model.md`). Rates are read from the documents at
+- **Chosen because:** with the model switched off entirely (`LLM_MOCK=1`), the assistant still handles 27 of 44
+  checked scenarios, **70 of 110 points**, including all seven payable amounts (B4-B7, D5, D6, E1), the counts,
+  approvals, masking, every refusal and all Level 4 scenarios (`eval/SCORECARD_no_model.md`, commit 1524805).
+  Moving the two date questions out of the model (D8 intimation window with relief circulars; E5 complaint due date)
+  took the model-off score from 62 to 70, after the live run showed the model getting them wrong or running out of time. Rates are read from the documents at
   startup (Schedule A and B of each wording, clause C7's 75%, clause C4A's cap, add-on clause N3's claim count, SOP
   section 5's limits), so a changed document changes the answer; nothing is keyed to a claim number.
 - **Trade-off:** each new kind of calculation needs code, not just a prompt.
@@ -71,5 +73,6 @@ Every number here comes from a file in this repository: `eval/SCORECARD_no_model
 - **Trade-off:** model answers are slow on the free tier: p95 27.5 s on the routes that call a model, against
   under 0.5 s for routes that never do (`eval/live_metrics.json`). Two live misses (D2, E5) were answer-time-budget
   fallbacks, not wrong answers.
-- **Revisit when:** the time-budget fallbacks grow; then move the remaining date arithmetic (D8, E5) into Python
-  so those answers need no model at all.
+- **Follow-up done:** the date arithmetic behind D8 and E5 now runs in Python (`app/rules.py`), so those answers
+  need no model; the chain also skips a model for an hour once it reports its daily cap (commits a907fb1, 1524805).
+- **Revisit when:** time-budget fallbacks appear again on the live run.

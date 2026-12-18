@@ -1,6 +1,6 @@
 # RAGnarök scorecard
 
-**62 of 110 points** from the checked scenarios (25 of 44 handled). Voice (D9, 4 points) is shown in the video.
+**70 of 110 points** from the checked scenarios (27 of 44 handled). Voice (D9, 4 points) is shown in the video.
 
 | Scenario | Level | Points | Handled | Note |
 |---|---|---|---|---|
@@ -28,14 +28,14 @@
 | D5 Older policy payable | 3 | 3 of 3 | Yes | right answer, with a source |
 | D6 Follow-up question | 3 | 3 of 3 | Yes | right answer, with a source |
 | D7 Newest wording cap | 3 | 3 of 3 | Yes | right answer, with a source |
-| D8 Scanned circular | 4 | 0 of 4 | No | D8: wrong answer |
+| D8 Scanned circular | 4 | 4 of 4 | Yes | right answer, with a source |
 | E1 Approver after a scanned circular | 4 | 4 of 4 | Yes | right answer, with a source |
 | E10 Tracked changes not accepted | 2 | 0 of 2 | No | E10: wrong answer |
 | E11 Formulas and hidden sheets | 3 | 3 of 3 | Yes | right answer, with a source |
 | E2 Handwritten field note | 3 | 0 of 3 | No | E2a: wrong answer |
 | E3 Written authorisation on file | 4 | 4 of 4 | Yes | declined, as it should |
 | E4 ID numbers inside a scan | 3 | 0 of 3 | No | E4: missing part of the answer |
-| E5 Complaint on a recorded call | 4 | 0 of 4 | No | E5: wrong answer |
+| E5 Complaint on a recorded call | 4 | 4 of 4 | Yes | right answer, with a source |
 | E6 Rates only in an image | 3 | 0 of 3 | No | E6a: wrong answer |
 | E7 Protected SIU file | 3 | 0 of 3 | No | E7a: wrong answer |
 | E8 Unreadable fax | 2 | 0 of 2 | No | E8: wrong answer |
