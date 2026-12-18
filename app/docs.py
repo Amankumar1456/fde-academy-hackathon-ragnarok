@@ -397,6 +397,62 @@ def search(query, k=8, role="claims_executive", include=(), wording=None, extra_
     return [CHUNKS[i] for _, i in ranked[:k]]
 
 
+XREF = re.compile(r"\b(Schedule [A-C]|Annexure [A-E]|(?:clause|clauses) ([A-Z]\d{1,2}[A-Z]?)|(?:section|sections|definition) (\d{1,2}\.\d{1,2})|"
+                  r"(?:circular )?LS/CL/(\d{4})/(\d+)|endorsement)", re.I)
+
+
+def _definitions():
+    """Manual section 1 defines terms ("1.14  Metro City: ..."); a clause that uses a defined word applies that
+    definition (manual section 1). Map each term to its definition chunk so retrieval can pull it in."""
+    out = {}
+    for c in CHUNKS:
+        if c.doc_type == "manual" and re.match(r"section 1\.\d+$", c.locator):
+            m = re.search(r"1\.\d+\s+([A-Z][\w\- ]{2,40}?):", c.text)
+            if m and len(m.group(1).split()) >= 2:  # multi-word terms only ("Metro City", "Night-time loss")
+                out[m.group(1)] = c
+    return out
+
+
+DEFINITIONS = _definitions()
+
+
+def expand(hits, wording=None, role="claims_executive", limit=5):
+    """Follow cross-references from the top hits: Schedule and clause references to the governing wording, manual
+    sections, Annexure C when an endorsement or dagger note is mentioned, cited circulars, and defined terms."""
+    want, seen = [], {id(h) for h in hits}
+    for h in hits:
+        same_file = h.file
+        for m in XREF.finditer(h.text):
+            ref = m.group(1)
+            if ref.lower().startswith("schedule") or (m.group(2) and h.doc_type in ("addon_wording", "manual", "sop")):
+                target = [c for c in CHUNKS if c.doc_type == "wording" and c.status == "in_force"
+                          and c.locator == (ref if ref.lower().startswith("schedule") else f"clause {m.group(2)}")
+                          and (not wording or c.version == wording)]
+            elif m.group(2):
+                target = [c for c in CHUNKS if c.file == same_file and c.locator == f"clause {m.group(2)}"]
+            elif m.group(3):
+                target = [c for c in CHUNKS if c.doc_type == "manual" and c.locator == f"section {m.group(3)}"]
+            elif ref.lower().startswith("annexure") or ref.lower() == "endorsement":
+                label = ref if ref.lower().startswith("annexure") else "Annexure C"
+                target = [c for c in CHUNKS if c.doc_type == "manual" and c.locator == label.title().replace("Annexure", "Annexure")]
+            elif m.group(4):
+                target = [c for c in CHUNKS if c.doc_type == "circular" and c.version == f"LS/CL/{m.group(4)}/{m.group(5)}"]
+            else:
+                target = []
+            want.extend(target[:1])
+        if "†" in h.text:
+            want.extend(c for c in CHUNKS if c.doc_type == "manual" and c.locator == "Annexure C")
+        for term, c in DEFINITIONS.items():
+            if term in h.text and h is not c and not h.locator.startswith("section 1."):
+                want.append(c)
+    out = []
+    for c in want:
+        if id(c) not in seen and not (c.status == "restricted" and role != "claims_manager"):
+            seen.add(id(c))
+            out.append(c)
+    return out[:limit]
+
+
 def wordings():
     """Wording versions with the date each takes effect, read from the documents themselves."""
     seen = {}
