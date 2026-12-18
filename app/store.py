@@ -121,7 +121,13 @@ class Memory:
                 _http("POST", f"{self.url}/rest/v1/assistant_memory", self._headers(), row)
                 return
             except Exception as e:
-                print(f"memory write failed, using local SQLite: {type(e).__name__}")
+                detail = ""
+                if hasattr(e, "code"):
+                    try:
+                        detail = f" {e.code}: {e.read().decode()[:200]}"
+                    except Exception:
+                        detail = f" {e.code}"
+                print(f"memory write failed, using local SQLite: {type(e).__name__}{detail}")
         with self._lock:
             db = self._local()
             db.execute("insert into assistant_memory (user_id, role, conversation_id, question, answer, claim_no, kind, volatile) "
