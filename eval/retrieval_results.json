@@ -4,8 +4,8 @@
    "by_type": {
     "all": {
      "n": 39,
-     "r1": 18,
-     "r5": 26
+     "r1": 19,
+     "r5": 32
     },
     "text_pdf": {
      "n": 23,
@@ -29,18 +29,18 @@
     },
     "scan": {
      "n": 4,
-     "r1": 1,
-     "r5": 1
+     "r1": 2,
+     "r5": 4
     },
     "image": {
      "n": 3,
      "r1": 1,
-     "r5": 1
+     "r5": 3
     },
     "audio": {
      "n": 1,
      "r1": 0,
-     "r5": 0
+     "r5": 1
     }
    },
    "exclusion": {
@@ -52,8 +52,8 @@
    "by_type": {
     "all": {
      "n": 39,
-     "r1": 18,
-     "r5": 31
+     "r1": 19,
+     "r5": 37
     },
     "text_pdf": {
      "n": 23,
@@ -77,18 +77,18 @@
     },
     "scan": {
      "n": 4,
-     "r1": 1,
-     "r5": 1
+     "r1": 2,
+     "r5": 4
     },
     "image": {
      "n": 3,
      "r1": 1,
-     "r5": 1
+     "r5": 3
     },
     "audio": {
      "n": 1,
      "r1": 0,
-     "r5": 0
+     "r5": 1
     }
    },
    "exclusion": {
@@ -101,7 +101,7 @@
     "all": {
      "n": 39,
      "r1": 22,
-     "r5": 32
+     "r5": 38
     },
     "text_pdf": {
      "n": 23,
@@ -126,17 +126,17 @@
     "scan": {
      "n": 4,
      "r1": 1,
-     "r5": 1
+     "r5": 4
     },
     "image": {
      "n": 3,
      "r1": 1,
-     "r5": 1
+     "r5": 3
     },
     "audio": {
      "n": 1,
      "r1": 0,
-     "r5": 0
+     "r5": 1
     }
    },
    "exclusion": {
@@ -149,7 +149,7 @@
     "all": {
      "n": 39,
      "r1": 22,
-     "r5": 33
+     "r5": 39
     },
     "text_pdf": {
      "n": 23,
@@ -174,17 +174,65 @@
     "scan": {
      "n": 4,
      "r1": 1,
-     "r5": 1
+     "r5": 4
     },
     "image": {
      "n": 3,
      "r1": 1,
-     "r5": 1
+     "r5": 3
     },
     "audio": {
      "n": 1,
      "r1": 0,
-     "r5": 0
+     "r5": 1
+    }
+   },
+   "exclusion": {
+    "n": 3,
+    "ok": 3
+   }
+  },
+  "pipeline": {
+   "by_type": {
+    "all": {
+     "n": 39,
+     "r1": 22,
+     "r5": 39
+    },
+    "text_pdf": {
+     "n": 23,
+     "r1": 15,
+     "r5": 23
+    },
+    "word": {
+     "n": 4,
+     "r1": 2,
+     "r5": 4
+    },
+    "spreadsheet": {
+     "n": 2,
+     "r1": 1,
+     "r5": 2
+    },
+    "markdown": {
+     "n": 2,
+     "r1": 2,
+     "r5": 2
+    },
+    "scan": {
+     "n": 4,
+     "r1": 1,
+     "r5": 4
+    },
+    "image": {
+     "n": 3,
+     "r1": 1,
+     "r5": 3
+    },
+    "audio": {
+     "n": 1,
+     "r1": 0,
+     "r5": 1
     }
    },
    "exclusion": {
@@ -209,8 +257,8 @@
    "type": "exclusion",
    "pass": true,
    "top": [
-    "15_Policy_Wording_Private_Car_v5.pdf, clause A1",
     "15_Policy_Wording_Private_Car_v5.pdf, header",
+    "15_Policy_Wording_Private_Car_v5.pdf, clause A1",
     "15_Policy_Wording_Private_Car_v5.pdf, clause A3"
    ]
   },
@@ -416,7 +464,7 @@
    "top": [
     "16_Motor_Claims_Manual_2026.pdf, section 4.6",
     "16_Motor_Claims_Manual_2026.pdf, section 1.7",
-    "16_Motor_Claims_Manual_2026.pdf, section 4.1"
+    "SV-26-0002811_field_note.jpg, image text"
    ]
   },
   {
@@ -506,7 +554,7 @@
    "top": [
     "16_Motor_Claims_Manual_2026.pdf, section 2.8",
     "22_Garage_Audit_G-114_Nov2026.pdf, whole file",
-    "16_Motor_Claims_Manual_2026.pdf, section 2.4"
+    "fax_2026-12-11_0937.pdf, whole file"
    ]
   },
   {
@@ -521,7 +569,7 @@
    "top": [
     "16_Motor_Claims_Manual_2026.pdf, section 9.4",
     "04_Claims_Desk_SOP.docx, section 2",
-    "16_Motor_Claims_Manual_2026.pdf, section 9.3"
+    "15_Policy_Wording_Private_Car_v5.pdf, clause F1"
    ]
   },
   {
@@ -656,7 +704,7 @@
    "top": [
     "Circular_LS-CL-2026-43.pdf, circular LS/CL/2026/43",
     "15_Policy_Wording_Private_Car_v5.pdf, clause F3",
-    "16_Motor_Claims_Manual_2026.pdf, section 1.19"
+    "Circular_LS-CL-2026-33_scanned.pdf, circular LS/CL/2026/33"
    ]
   },
   {
@@ -670,8 +718,8 @@
    ],
    "top": [
     "Circular_LS-CL-2026-36.pdf, circular LS/CL/2026/36",
-    "bulletin_2026-10-19.md, item 1",
-    "bulletin_2026-09-14.md, item 1"
+    "Circular_LS-CL-2026-33_scanned.pdf, circular LS/CL/2026/33",
+    "bulletin_2026-10-19.md, item 1"
    ]
   },
   {
@@ -693,7 +741,7 @@
    "id": "R32",
    "type": "scan",
    "r1": false,
-   "in_context": false,
+   "in_context": true,
    "gold": [
     "Circular_LS-CL-2026-41",
     ""
@@ -701,7 +749,7 @@
    "top": [
     "Circular_LS-CL-2026-40.pdf, circular LS/CL/2026/40",
     "bulletin_2026-11-23.md, item 1",
-    "16_Motor_Claims_Manual_2026.pdf, section 1.23"
+    "Circular_LS-CL-2026-41_scanned.pdf, circular LS/CL/2026/41"
    ]
   },
   {
@@ -723,15 +771,15 @@
    "id": "R34",
    "type": "scan",
    "r1": false,
-   "in_context": false,
+   "in_context": true,
    "gold": [
     "Circular_LS-CL-2026-33",
     ""
    ],
    "top": [
     "Circular_LS-CL-2026-36.pdf, circular LS/CL/2026/36",
-    "bulletin_2026-09-14.md, item 1",
-    "Circular_LS-CL-2026-23.pdf, circular LS/CL/2026/23"
+    "Circular_LS-CL-2026-33_scanned.pdf, circular LS/CL/2026/33",
+    "bulletin_2026-09-14.md, item 1"
    ]
   },
   {
@@ -753,7 +801,7 @@
    "id": "R36",
    "type": "image",
    "r1": false,
-   "in_context": false,
+   "in_context": true,
    "gold": [
     "SV-26-0002811_field_note",
     ""
@@ -761,21 +809,21 @@
    "top": [
     "16_Motor_Claims_Manual_2026.pdf, section 4.6",
     "16_Motor_Claims_Manual_2026.pdf, section 1.17",
-    "SV-26-0002811_field_note.jpg, whole file"
+    "SV-26-0002811_field_note.jpg, image text"
    ]
   },
   {
    "id": "R37",
    "type": "image",
    "r1": false,
-   "in_context": false,
+   "in_context": true,
    "gold": [
     "chat_screenshot_CL-26-0001886",
     ""
    ],
    "top": [
-    "chat_screenshot_CL-26-0001886.png, whole file",
     "16_Motor_Claims_Manual_2026.pdf, section 1.16",
+    "chat_screenshot_CL-26-0001886.png, image text",
     "16_Motor_Claims_Manual_2026.pdf, section 3.6"
    ]
   },
@@ -783,22 +831,22 @@
    "id": "R38",
    "type": "scan",
    "r1": false,
-   "in_context": false,
+   "in_context": true,
    "gold": [
     "Authorisation_CL-26-0002846",
     ""
    ],
    "top": [
     "15_Policy_Wording_Private_Car_v5.pdf, clause F2",
-    "13_Helpline_Call_Transcripts.md, Agent:",
-    "08_Customer_FAQ.md, Who can call about my claim?"
+    "Authorisation_CL-26-0002846_scan.pdf, page 1",
+    "13_Helpline_Call_Transcripts.md, Agent:"
    ]
   },
   {
    "id": "R39",
    "type": "audio",
    "r1": false,
-   "in_context": false,
+   "in_context": true,
    "gold": [
     "helpline_recording_0412",
     ""

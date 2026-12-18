@@ -1,0 +1,15 @@
+{"id": "H01", "type": "text_pdf", "question": "Can I claim if my car was being used as a taxi when it was hit?", "gold": [["Policy_Wording_Private_Car_v", "clause E3"]]}
+{"id": "H02", "type": "text_pdf", "question": "Who keeps my no claim bonus when I sell my car?", "gold": [["Policy_Wording_Private_Car_v", "clause G3"]]}
+{"id": "H03", "type": "text_pdf", "question": "Is damage that was already there before the policy started covered?", "gold": [["Policy_Wording_Private_Car_v", "clause E6"]]}
+{"id": "H04", "type": "text_pdf", "question": "Does LaneSure pay if the driver had been drinking?", "gold": [["Policy_Wording_Private_Car_v", "clause E2"]]}
+{"id": "H05", "type": "text_pdf", "question": "How quickly must a surveyor be assigned for a claim in Chennai?", "gold": [["16_Motor_Claims_Manual_2026", "section 4.9"], ["16_Motor_Claims_Manual_2026", "Annexure C"]]}
+{"id": "H06", "type": "text_pdf", "question": "Which papers do we need for an engine damaged by flood water?", "gold": [["16_Motor_Claims_Manual_2026", "Annexure A"]]}
+{"id": "H07", "type": "text_pdf", "question": "Do we take depreciation off the painting labour?", "gold": [["Policy_Wording_Private_Car_v", "clause C3"], ["16_Motor_Claims_Manual_2026", "section 5.3"]]}
+{"id": "H08", "type": "text_pdf", "question": "Must the damage photos show the number plate?", "gold": [["16_Motor_Claims_Manual_2026", "section 4.5"]]}
+{"id": "H09", "type": "text_pdf", "question": "The car is on a bank loan and is a total loss. Who gets paid first?", "gold": [["16_Motor_Claims_Manual_2026", "section 15.4"]]}
+{"id": "H10", "type": "word", "question": "A customer asks if their claim has been flagged as fraud. What do we say?", "gold": [["04_Claims_Desk_SOP", "section 7"], ["16_Motor_Claims_Manual_2026", "section 10.3"]]}
+{"id": "H11", "type": "text_pdf", "question": "Pune is tier 1 for labour rates. Does that make it a Metro City?", "gold": [["16_Motor_Claims_Manual_2026", "Annexure D"], ["16_Motor_Claims_Manual_2026", "Annexure E"], ["16_Motor_Claims_Manual_2026", "section 1.14"]]}
+{"id": "H12", "type": "text_pdf", "question": "Does last year's monsoon relief circular apply to a flood loss this year?", "gold": [["16_Motor_Claims_Manual_2026", "section 16.4"]]}
+{"id": "H13", "type": "text_pdf", "question": "Which circular requires PAN and address proof before a payout above one lakh?", "gold": [["Circular_LS-CL-2025-04", ""], ["16_Motor_Claims_Manual_2026", "Annexure A"]]}
+{"id": "H14", "type": "text_pdf", "question": "For how long are helpline calls kept?", "gold": [["16_Motor_Claims_Manual_2026", "section 1.13"]]}
+{"id": "H15", "type": "spreadsheet", "question": "What is the 2026 base rate for denting one panel?", "gold": [["26_Labour_Rate_Card_2026", "sheet Rates_2026"]]}

@@ -14,10 +14,12 @@ is measured on its own:
 "exclusion" questions pass when no forbidden document (another insurer, a draft, a tracked change) is in the top 5.
 
 Run from the repository folder:  python eval/retrieval_eval.py   (writes eval/retrieval_results.md and .json)
+Held-out set, written after tuning and never used for it:  python eval/retrieval_eval.py retrieval_holdout
 No model and no API key are used: this measures retrieval only.
 """
 import json
 import os
+import re
 import sys
 from collections import defaultdict
 
@@ -66,11 +68,30 @@ def full_context(q, wording=None, k=5):
     return hits + docs.expand(hits, wording=wording, role="claims_executive")
 
 
-SETUPS = [("bm25_raw", bm25_raw), ("bm25_glossary", bm25_glossary), ("full", full), ("full_context", full_context)]
+CLAIM = re.compile(r"\bCL-\d{2}-\d{7}\b", re.I)
+
+
+def pipeline(q, wording=None, k=5):
+    """full_context plus, for a question naming a claim, every usable chunk that names that claim number: letters,
+    recordings, field notes and chats are part of the claim file (manual 13.2). This mirrors app/router.py."""
+    hits = full_context(q, wording, k)
+    m = CLAIM.search(q)
+    if m:
+        seen = {id(h) for h in hits}
+        hits += [c for c in docs.CHUNKS if id(c) not in seen and c.status not in docs.EXCLUDED | {"restricted", "unreadable"}
+                 and m.group(0).upper() in (c.file + " " + c.text).upper()]
+    return hits
+
+
+SETUPS = [("bm25_raw", bm25_raw), ("bm25_glossary", bm25_glossary), ("full", full), ("full_context", full_context),
+          ("pipeline", pipeline)]
+IN_CONTEXT = {"full_context", "pipeline"}
 
 
 def main():
-    rows = [json.loads(l) for l in open(os.path.join(ROOT, "eval", "retrieval_set.jsonl"), encoding="utf-8") if l.strip()]
+    set_name = sys.argv[1] if len(sys.argv) > 1 else "retrieval_set"  # or retrieval_holdout
+    out_name = "retrieval_results" if set_name == "retrieval_set" else set_name.replace("retrieval_", "retrieval_results_")
+    rows = [json.loads(l) for l in open(os.path.join(ROOT, "eval", set_name + ".jsonl"), encoding="utf-8") if l.strip()]
     results, per_q = {}, []
     for name, fn in SETUPS:
         stats = defaultdict(lambda: {"n": 0, "r1": 0, "r5": 0})
@@ -86,43 +107,43 @@ def main():
                 if name == "full":
                     per_q.append({"id": r["id"], "type": r["type"], "pass": ok, "top": [h.cite for h in hits[:3]]})
                 continue
-            top5 = hits if name == "full_context" else hits[:5]
+            top5 = hits if name in IN_CONTEXT else hits[:5]
             r1 = bool(hits) and is_gold(hits[0], r["gold"])
             r5 = any(is_gold(h, r["gold"]) for h in top5)
             for key in ("all", r["type"]):
                 stats[key]["n"] += 1
                 stats[key]["r1"] += r1
                 stats[key]["r5"] += r5
-            if name == "full_context":
+            if name == "pipeline":
                 per_q.append({"id": r["id"], "type": r["type"], "r1": r1, "in_context": r5,
                               "gold": r["gold"][0], "top": [h.cite for h in hits[:3]]})
         results[name] = {"by_type": {k: dict(v) for k, v in stats.items()}, "exclusion": excl}
 
     pct = lambda a, b: f"{100 * a / b:.0f}%" if b else "n/a"
     out = ["# Retrieval results", "",
-           f"Made by `python eval/retrieval_eval.py` over {len(rows)} questions in `eval/retrieval_set.jsonl` "
+           f"Made by `python eval/retrieval_eval.py {set_name}` over {len(rows)} questions in `eval/{set_name}.jsonl` "
            f"({sum(r['type'] != 'exclusion' for r in rows)} with a known deciding clause, "
            f"{sum(r['type'] == 'exclusion' for r in rows)} exclusion checks). No model is called.", "",
            "## Overall, by retrieval set-up", "",
            "| Set-up | Recall@1 | Recall@5 | Exclusion checks passed |", "|---|---|---|---|"]
     for name, _ in SETUPS:
         a, e = results[name]["by_type"]["all"], results[name]["exclusion"]
-        r5_label = pct(a["r5"], a["n"]) + (" (in context)" if name == "full_context" else "")
+        r5_label = pct(a["r5"], a["n"]) + (" (in context)" if name in IN_CONTEXT else "")
         out.append(f"| {name} | {pct(a['r1'], a['n'])} | {r5_label} | {e['ok']} of {e['n']} |")
-    out += ["", "## By source type (set-up `full_context`, what the model sees)", "",
+    out += ["", "## By source type (set-up `pipeline`, what the model sees)", "",
             "| Source type | Questions | Recall@1 | In context |", "|---|---|---|---|"]
-    bt = results["full_context"]["by_type"]
+    bt = results["pipeline"]["by_type"]
     for t in TYPES:
         if t in bt:
             out.append(f"| {t} | {bt[t]['n']} | {pct(bt[t]['r1'], bt[t]['n'])} | {pct(bt[t]['r5'], bt[t]['n'])} |")
-    out += ["", "## Misses (set-up `full_context`)", "", "| Question | Type | Deciding source | Top 3 retrieved |", "|---|---|---|---|"]
+    out += ["", "## Misses (set-up `pipeline`)", "", "| Question | Type | Deciding source | Top 3 retrieved |", "|---|---|---|---|"]
     for p in per_q:
         if ("in_context" in p and not p["in_context"]) or ("pass" in p and not p["pass"]):
             gold = ", ".join(p["gold"]) if "gold" in p else "(exclusion)"
             out.append(f"| {p['id']} | {p['type']} | {gold} | {'; '.join(p['top'])} |")
     md = "\n".join(out) + "\n"
-    open(os.path.join(ROOT, "eval", "retrieval_results.md"), "w", encoding="utf-8").write(md)
-    json.dump({"results": results, "per_question": per_q}, open(os.path.join(ROOT, "eval", "retrieval_results.json"), "w", encoding="utf-8"), indent=1)
+    open(os.path.join(ROOT, "eval", out_name + ".md"), "w", encoding="utf-8").write(md)
+    json.dump({"results": results, "per_question": per_q}, open(os.path.join(ROOT, "eval", out_name + ".json"), "w", encoding="utf-8"), indent=1)
     print(md)
 
 

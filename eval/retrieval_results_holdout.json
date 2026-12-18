@@ -1,0 +1,371 @@
+{
+ "results": {
+  "bm25_raw": {
+   "by_type": {
+    "all": {
+     "n": 15,
+     "r1": 6,
+     "r5": 9
+    },
+    "text_pdf": {
+     "n": 13,
+     "r1": 5,
+     "r5": 7
+    },
+    "word": {
+     "n": 1,
+     "r1": 1,
+     "r5": 1
+    },
+    "spreadsheet": {
+     "n": 1,
+     "r1": 0,
+     "r5": 1
+    }
+   },
+   "exclusion": {
+    "n": 0,
+    "ok": 0
+   }
+  },
+  "bm25_glossary": {
+   "by_type": {
+    "all": {
+     "n": 15,
+     "r1": 5,
+     "r5": 9
+    },
+    "text_pdf": {
+     "n": 13,
+     "r1": 4,
+     "r5": 7
+    },
+    "word": {
+     "n": 1,
+     "r1": 1,
+     "r5": 1
+    },
+    "spreadsheet": {
+     "n": 1,
+     "r1": 0,
+     "r5": 1
+    }
+   },
+   "exclusion": {
+    "n": 0,
+    "ok": 0
+   }
+  },
+  "full": {
+   "by_type": {
+    "all": {
+     "n": 15,
+     "r1": 6,
+     "r5": 14
+    },
+    "text_pdf": {
+     "n": 13,
+     "r1": 4,
+     "r5": 12
+    },
+    "word": {
+     "n": 1,
+     "r1": 1,
+     "r5": 1
+    },
+    "spreadsheet": {
+     "n": 1,
+     "r1": 1,
+     "r5": 1
+    }
+   },
+   "exclusion": {
+    "n": 0,
+    "ok": 0
+   }
+  },
+  "full_context": {
+   "by_type": {
+    "all": {
+     "n": 15,
+     "r1": 6,
+     "r5": 14
+    },
+    "text_pdf": {
+     "n": 13,
+     "r1": 4,
+     "r5": 12
+    },
+    "word": {
+     "n": 1,
+     "r1": 1,
+     "r5": 1
+    },
+    "spreadsheet": {
+     "n": 1,
+     "r1": 1,
+     "r5": 1
+    }
+   },
+   "exclusion": {
+    "n": 0,
+    "ok": 0
+   }
+  },
+  "pipeline": {
+   "by_type": {
+    "all": {
+     "n": 15,
+     "r1": 6,
+     "r5": 14
+    },
+    "text_pdf": {
+     "n": 13,
+     "r1": 4,
+     "r5": 12
+    },
+    "word": {
+     "n": 1,
+     "r1": 1,
+     "r5": 1
+    },
+    "spreadsheet": {
+     "n": 1,
+     "r1": 1,
+     "r5": 1
+    }
+   },
+   "exclusion": {
+    "n": 0,
+    "ok": 0
+   }
+  }
+ },
+ "per_question": [
+  {
+   "id": "H01",
+   "type": "text_pdf",
+   "r1": false,
+   "in_context": true,
+   "gold": [
+    "Policy_Wording_Private_Car_v",
+    "clause E3"
+   ],
+   "top": [
+    "15_Policy_Wording_Private_Car_v5.pdf, clause C4A",
+    "08_Customer_FAQ.md, What happens to my No Claim Bonus if I make a claim?",
+    "15_Policy_Wording_Private_Car_v5.pdf, clause E3"
+   ]
+  },
+  {
+   "id": "H02",
+   "type": "text_pdf",
+   "r1": false,
+   "in_context": true,
+   "gold": [
+    "Policy_Wording_Private_Car_v",
+    "clause G3"
+   ],
+   "top": [
+    "15_Policy_Wording_Private_Car_v5.pdf, clause G1",
+    "15_Policy_Wording_Private_Car_v5.pdf, clause G2",
+    "15_Policy_Wording_Private_Car_v5.pdf, clause G3"
+   ]
+  },
+  {
+   "id": "H03",
+   "type": "text_pdf",
+   "r1": false,
+   "in_context": true,
+   "gold": [
+    "Policy_Wording_Private_Car_v",
+    "clause E6"
+   ],
+   "top": [
+    "15_Policy_Wording_Private_Car_v5.pdf, clause B2",
+    "15_Policy_Wording_Private_Car_v5.pdf, clause E6",
+    "15_Policy_Wording_Private_Car_v5.pdf, Schedule C"
+   ]
+  },
+  {
+   "id": "H04",
+   "type": "text_pdf",
+   "r1": false,
+   "in_context": true,
+   "gold": [
+    "Policy_Wording_Private_Car_v",
+    "clause E2"
+   ],
+   "top": [
+    "13_Helpline_Call_Transcripts.md, Agent:",
+    "15_Policy_Wording_Private_Car_v5.pdf, clause B1",
+    "15_Policy_Wording_Private_Car_v5.pdf, clause E2"
+   ]
+  },
+  {
+   "id": "H05",
+   "type": "text_pdf",
+   "r1": false,
+   "in_context": true,
+   "gold": [
+    "16_Motor_Claims_Manual_2026",
+    "section 4.9"
+   ],
+   "top": [
+    "16_Motor_Claims_Manual_2026.pdf, section 4.3",
+    "15_Policy_Wording_Private_Car_v5.pdf, clause F1",
+    "Circular_LS-CL-2025-22.pdf, circular LS/CL/2025/22"
+   ]
+  },
+  {
+   "id": "H06",
+   "type": "text_pdf",
+   "r1": false,
+   "in_context": false,
+   "gold": [
+    "16_Motor_Claims_Manual_2026",
+    "Annexure A"
+   ],
+   "top": [
+    "05_Surveyor_Guidelines.pdf, clause S3",
+    "15_Policy_Wording_Private_Car_v5.pdf, clause E4",
+    "16_Motor_Claims_Manual_2026.pdf, section 6.4"
+   ]
+  },
+  {
+   "id": "H07",
+   "type": "text_pdf",
+   "r1": true,
+   "in_context": true,
+   "gold": [
+    "Policy_Wording_Private_Car_v",
+    "clause C3"
+   ],
+   "top": [
+    "15_Policy_Wording_Private_Car_v5.pdf, clause C3",
+    "13_Helpline_Call_Transcripts.md, Agent:",
+    "08_Customer_FAQ.md, How long does settlement take?"
+   ]
+  },
+  {
+   "id": "H08",
+   "type": "text_pdf",
+   "r1": false,
+   "in_context": true,
+   "gold": [
+    "16_Motor_Claims_Manual_2026",
+    "section 4.5"
+   ],
+   "top": [
+    "Circular_LS-CL-2025-22.pdf, circular LS/CL/2025/22",
+    "16_Motor_Claims_Manual_2026.pdf, section 4.5",
+    "16_Motor_Claims_Manual_2026.pdf, section 1.19"
+   ]
+  },
+  {
+   "id": "H09",
+   "type": "text_pdf",
+   "r1": true,
+   "in_context": true,
+   "gold": [
+    "16_Motor_Claims_Manual_2026",
+    "section 15.4"
+   ],
+   "top": [
+    "16_Motor_Claims_Manual_2026.pdf, section 15.4",
+    "15_Policy_Wording_Private_Car_v5.pdf, clause B5",
+    "16_Motor_Claims_Manual_2026.pdf, section 15.3"
+   ]
+  },
+  {
+   "id": "H10",
+   "type": "word",
+   "r1": true,
+   "in_context": true,
+   "gold": [
+    "04_Claims_Desk_SOP",
+    "section 7"
+   ],
+   "top": [
+    "04_Claims_Desk_SOP.docx, section 7",
+    "16_Motor_Claims_Manual_2026.pdf, section 14.5",
+    "13_Helpline_Call_Transcripts.md, Agent:"
+   ]
+  },
+  {
+   "id": "H11",
+   "type": "text_pdf",
+   "r1": false,
+   "in_context": true,
+   "gold": [
+    "16_Motor_Claims_Manual_2026",
+    "Annexure D"
+   ],
+   "top": [
+    "26_Labour_Rate_Card_2026.xlsx, sheet Multipliers",
+    "16_Motor_Claims_Manual_2026.pdf, section 12.2",
+    "16_Motor_Claims_Manual_2026.pdf, Annexure D"
+   ]
+  },
+  {
+   "id": "H12",
+   "type": "text_pdf",
+   "r1": false,
+   "in_context": true,
+   "gold": [
+    "16_Motor_Claims_Manual_2026",
+    "section 16.4"
+   ],
+   "top": [
+    "15_Policy_Wording_Private_Car_v5.pdf, Schedule A",
+    "16_Motor_Claims_Manual_2026.pdf, section 16.4",
+    "Circular_LS-CL-2026-20.pdf, circular LS/CL/2026/20"
+   ]
+  },
+  {
+   "id": "H13",
+   "type": "text_pdf",
+   "r1": true,
+   "in_context": true,
+   "gold": [
+    "Circular_LS-CL-2025-04",
+    ""
+   ],
+   "top": [
+    "Circular_LS-CL-2025-04.pdf, circular LS/CL/2025/04",
+    "16_Motor_Claims_Manual_2026.pdf, section 9.1",
+    "16_Motor_Claims_Manual_2026.pdf, Annexure A"
+   ]
+  },
+  {
+   "id": "H14",
+   "type": "text_pdf",
+   "r1": true,
+   "in_context": true,
+   "gold": [
+    "16_Motor_Claims_Manual_2026",
+    "section 1.13"
+   ],
+   "top": [
+    "16_Motor_Claims_Manual_2026.pdf, section 1.13",
+    "13_Helpline_Call_Transcripts.md, Helpline call transcripts, sample from November and December",
+    "16_Motor_Claims_Manual_2026.pdf, section 1.21"
+   ]
+  },
+  {
+   "id": "H15",
+   "type": "spreadsheet",
+   "r1": true,
+   "in_context": true,
+   "gold": [
+    "26_Labour_Rate_Card_2026",
+    "sheet Rates_2026"
+   ],
+   "top": [
+    "26_Labour_Rate_Card_2026.xlsx, sheet Rates_2026",
+    "16_Motor_Claims_Manual_2026.pdf, section 12.2",
+    "26_Labour_Rate_Card_2026.xlsx, sheet Multipliers"
+   ]
+  }
+ ]
+}
