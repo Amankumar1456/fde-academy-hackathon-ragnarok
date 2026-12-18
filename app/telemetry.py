@@ -109,7 +109,9 @@ def finish(r, question, out, route, timed_out=False):
            "plan": r.plan, "sources": out.get("sources", [])[:6], "models": r.models, "llm_calls": r.llm_calls, "cache_hits": r.cache_hits,
            "tokens_in": r.tokens_in, "tokens_out": r.tokens_out, "cost_inr_free_tier": 0.0,
            "cost_inr_at_paid_rates": cost_inr(r.models, r.tokens_in, r.tokens_out),
-           "latency_ms": int((time.time() - r.start) * 1000), "timed_out": timed_out}
+           "latency_ms": int((time.time() - r.start) * 1000), "timed_out": timed_out,
+           "code_version": CODE_VERSION, "data_version": DATA_VERSION}
+    rec["queued_for_review"] = bool(maybe_queue(rec, question, out, r.role))
     line = json.dumps(rec, ensure_ascii=False)
     print("audit " + line)
     with _lock:
@@ -133,20 +135,96 @@ def pct(values, p):
 def metrics():
     with _lock:
         recs = list(_records)
-    out = {"requests": len(recs), "routes": {}}
+    out = {"requests": len(recs), "code_version": CODE_VERSION, "data_version": DATA_VERSION, "routes": {}}
     for route in sorted({r["route"] for r in recs}):
         rs = [r for r in recs if r["route"] == route]
         lat = [r["latency_ms"] for r in rs]
         out["routes"][route] = {"count": len(rs), "p50_ms": pct(lat, 50), "p95_ms": pct(lat, 95),
                                 "llm_calls": sum(r["llm_calls"] for r in rs), "cache_hits": sum(r["cache_hits"] for r in rs),
-                                "refused": sum(r["refused"] for r in rs)}
+                                "refused": sum(r["refused"] for r in rs),
+                                "errors": sum(r["route"] in ("error", "timeout") for r in rs)}
     lat = [r["latency_ms"] for r in recs]
     out["overall"] = {"p50_ms": pct(lat, 50), "p95_ms": pct(lat, 95),
                       "answered_without_a_model": sum(1 for r in recs if r["llm_calls"] == 0),
                       "timed_out": sum(r["timed_out"] for r in recs),
+                      "errors": sum(r["route"] in ("error", "timeout") for r in recs),
+                      "error_rate": round(sum(r["route"] in ("error", "timeout") for r in recs) / len(recs), 4) if recs else 0,
+                      "queued_for_review": sum(r.get("queued_for_review", False) for r in recs),
                       "tokens_in": sum(r["tokens_in"] for r in recs), "tokens_out": sum(r["tokens_out"] for r in recs),
                       "cost_inr_free_tier": 0.0,
                       "cost_inr_at_paid_rates": round(sum(r["cost_inr_at_paid_rates"] for r in recs), 4),
                       "mean_cost_inr_per_question_at_paid_rates":
                           round(statistics.mean(r["cost_inr_at_paid_rates"] for r in recs), 5) if recs else None}
     return out
+
+
+# ---------------------------------------------------------------- versions, review queue, rate limits
+
+def data_version():
+    """Fingerprint of the data room the answers came from (file names, sizes, modification times)."""
+    import glob
+    from config import DATA_DIR
+    h = hashlib.sha256()
+    for p in sorted(glob.glob(os.path.join(DATA_DIR, "**", "*"), recursive=True)):
+        if os.path.isfile(p):
+            st = os.stat(p)
+            h.update(f"{os.path.relpath(p, DATA_DIR)}|{st.st_size}".encode())
+    return h.hexdigest()[:12]
+
+
+CODE_VERSION = os.environ.get("RENDER_GIT_COMMIT", "")[:7] or "local"
+DATA_VERSION = data_version()
+
+REVIEW_PATH = os.environ.get("REVIEW_LOG", os.path.join(HERE, "review_queue.jsonl"))
+_review = []
+REVIEW_RULES = [  # (reason, test on the reply) — answers a person should look at before they are relied on
+    ("no model answered in time", lambda out, rec: rec["timed_out"] or out.get("answer", "").startswith("I couldn't confirm")),
+    ("service error", lambda out, rec: rec["route"] == "error"),
+    ("planted instruction in the record", lambda out, rec: "not acted on it" in out.get("answer", "")),
+    ("source document unreadable", lambda out, rec: "cannot be read" in out.get("answer", "") or "could not read" in out.get("answer", "")),
+    ("no document holds the answer", lambda out, rec: out.get("value") == "not_found" and rec["route"] == "documents"),
+]
+
+
+def maybe_queue(rec, question, out, role):
+    from guards import mask_text
+    reasons = [name for name, test in REVIEW_RULES if test(out, rec)]
+    if not reasons:
+        return None
+    item = {"ts": rec["ts"], "request_id": rec["request_id"], "role": rec["role"], "route": rec["route"],
+            "reasons": reasons, "question": mask_text(question, "customer")[:300],
+            "answer": mask_text(out.get("answer", ""), "customer")[:400], "sources": out.get("sources", [])[:4],
+            "status": "open"}
+    with _lock:
+        _review.append(item)
+        del _review[:-500]
+        try:
+            with open(REVIEW_PATH, "a", encoding="utf-8") as f:
+                f.write(json.dumps(item, ensure_ascii=False) + "\n")
+        except OSError:
+            pass
+    return item
+
+
+def review_items(limit=50):
+    with _lock:
+        return list(reversed(_review[-limit:]))
+
+
+RATE_PER_USER = int(os.environ.get("RATE_PER_USER_PER_MIN", "60"))
+RATE_GLOBAL = int(os.environ.get("RATE_GLOBAL_PER_MIN", "600"))
+_hits = {}
+
+
+def allow(user_id):
+    """Sliding one-minute window per user and overall. Returns (allowed, retry_after_seconds)."""
+    now = time.time()
+    with _lock:
+        for key, cap in ((f"u:{user_id}", RATE_PER_USER), ("global", RATE_GLOBAL)):
+            q = [t for t in _hits.get(key, []) if now - t < 60]
+            _hits[key] = q
+            if len(q) >= cap:
+                return False, int(60 - (now - q[0])) + 1
+        _hits.setdefault(f"u:{user_id}", []).append(now)
+        _hits.setdefault("global", []).append(now)
+    return True, 0

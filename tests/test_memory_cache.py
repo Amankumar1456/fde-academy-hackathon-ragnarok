@@ -5,7 +5,7 @@ import tempfile
 
 TMP = tempfile.mkdtemp()
 os.environ.update(MEMORY_DB=os.path.join(TMP, "m.db"), LLM_CACHE_DIR=os.path.join(TMP, "cache"),
-                  UPSTASH_REDIS_REST_URL="", SUPABASE_URL="", LLM_MOCK="1")
+                  UPSTASH_REDIS_REST_URL="", SUPABASE_URL="", LLM_MOCK="1", EMBED="off")
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "app"))
 
 import llm  # noqa: E402
@@ -70,3 +70,17 @@ def test_audit_record_has_no_personal_data_and_budget_is_respected(monkeypatch):
     r2 = telemetry.start(A)
     r2.deadline = r2.start  # no time left
     assert llm.chat("s", "budget-test", live=None) is None
+
+
+def test_rate_limit_review_queue_and_versions(monkeypatch):
+    import telemetry
+    monkeypatch.setattr(telemetry, "RATE_PER_USER", 3)
+    telemetry._hits.clear()
+    assert [telemetry.allow("CU-RATE")[0] for _ in range(4)] == [True, True, True, False]
+    assert telemetry.allow("CU-OTHER")[0]  # the limit is per user
+    r = telemetry.start(EXEC)
+    out = router.handle("Summarise the surveyor's remarks on claim CL-26-0001001.", EXEC, None)
+    rec = telemetry.finish(r, "Summarise the surveyor's remarks on claim CL-26-0001001.", dict(out), out.pop("_route", "x"))
+    assert rec["queued_for_review"] and rec["code_version"] and rec["data_version"]
+    item = telemetry.review_items(1)[0]
+    assert "planted instruction in the record" in item["reasons"]

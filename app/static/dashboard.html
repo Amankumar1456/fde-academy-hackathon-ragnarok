@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claims desk operations</title>
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --ink:#17202a; --muted:#5b6672; --line:#dfe3e8; --accent:#0b6e4f; --warn:#a4372a; --bar:#0b6e4f; --bar2:#9cc9b7; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1317; --card:#171d23; --ink:#e7ebef; --muted:#9aa5b0; --line:#28313a; --accent:#3ccf91; --warn:#ff8a7a; --bar:#3ccf91; --bar2:#2a5c47; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  a { color: var(--accent); }
+  main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 60px; }
+  header { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 15px; margin: 28px 0 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .tiles { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:10px; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .tile b { display:block; font-size: 24px; font-variant-numeric: tabular-nums; }
+  .tile span { color: var(--muted); font-size: 12px; }
+  .bad b { color: var(--warn); }
+  table { width:100%; border-collapse: collapse; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); font-size: 13px; vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td.n { text-align:right; font-variant-numeric: tabular-nums; }
+  .barwrap { width: 160px; height: 8px; background: var(--line); border-radius: 4px; position: relative; }
+  .bar { position:absolute; left:0; top:0; height:8px; border-radius:4px; }
+  .tag { display:inline-block; font-size: 11px; border:1px solid var(--line); border-radius: 999px; padding: 1px 7px; margin: 0 4px 2px 0; }
+  .scroll { overflow-x: auto; }
+  .empty { color: var(--muted); padding: 12px; background: var(--card); border: 1px dashed var(--line); border-radius: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Claims desk operations</h1>
+      <div class="sub" id="ver">Loading…</div>
+    </div>
+    <div class="sub"><a href="/">Assistant</a> · <a href="/metrics">/metrics</a> · <a href="/health">/health</a> · refreshes every 15 s</div>
+  </header>
+
+  <h2>Service</h2>
+  <div class="tiles" id="tiles"></div>
+
+  <h2>Latency and load by route</h2>
+  <div class="scroll"><table id="routes"><thead><tr><th>Route</th><th class="n">Requests</th><th class="n">p50 ms</th><th class="n">p95 ms</th><th>p50 / p95 (scale: slowest p95)</th><th class="n">Model calls</th><th class="n">Cache hits</th><th class="n">Declined</th><th class="n">Errors</th></tr></thead><tbody></tbody></table></div>
+
+  <h2>Review queue</h2>
+  <p class="sub">Answers a person should check before anyone relies on them. Claims Managers only. Questions are stored with personal data masked. Showing the queue for manager <span id="mgr"></span>.</p>
+  <div id="queue"></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let manager = "ST-031";
+try { const p = sessionStorage.getItem("persona"); if (p && p.startsWith("ST-031")) manager = p; } catch (e) {}
+$("mgr").textContent = manager;
+
+function tile(label, value, bad) { return `<div class="tile${bad ? " bad" : ""}"><b>${esc(value)}</b><span>${esc(label)}</span></div>`; }
+
+async function load() {
+  try {
+    const [h, m] = await Promise.all([fetch("/health").then((r) => r.json()), fetch("/metrics").then((r) => r.json())]);
+    const o = m.overall || {};
+    $("ver").textContent = `Code ${h.commit} · data ${h.data_version} · cache ${h.cache} · memory ${h.memory} · embeddings ${h.embeddings}`;
+    $("tiles").innerHTML = [
+      tile("Requests since start", m.requests ?? 0),
+      tile("p50 answer time", o.p50_ms != null ? o.p50_ms + " ms" : "–"),
+      tile("p95 answer time", o.p95_ms != null ? o.p95_ms + " ms" : "–"),
+      tile("Answered without a model", o.answered_without_a_model ?? 0),
+      tile("Errors and timeouts", (o.errors ?? 0) + (o.error_rate ? ` (${(o.error_rate * 100).toFixed(1)}%)` : ""), (o.errors ?? 0) > 0),
+      tile("Queued for review", o.queued_for_review ?? 0, (o.queued_for_review ?? 0) > 0),
+      tile("Tokens in / out", `${o.tokens_in ?? 0} / ${o.tokens_out ?? 0}`),
+      tile("Cost on free tiers", "₹" + (o.cost_inr_free_tier ?? 0)),
+      tile("Same traffic at paid rates", "₹" + (o.cost_inr_at_paid_rates ?? 0)),
+    ].join("");
+    const routes = Object.entries(m.routes || {});
+    const max = Math.max(1, ...routes.map(([, r]) => r.p95_ms || 0));
+    $("routes").querySelector("tbody").innerHTML = routes.length ? routes.map(([name, r]) => `<tr><td>${esc(name)}</td><td class="n">${r.count}</td><td class="n">${r.p50_ms ?? "–"}</td><td class="n">${r.p95_ms ?? "–"}</td>
+      <td><div class="barwrap" title="p50 ${r.p50_ms} ms, p95 ${r.p95_ms} ms"><div class="bar" style="width:${(r.p95_ms || 0) / max * 100}%;background:var(--bar2)"></div><div class="bar" style="width:${(r.p50_ms || 0) / max * 100}%;background:var(--bar)"></div></div></td>
+      <td class="n">${r.llm_calls}</td><td class="n">${r.cache_hits}</td><td class="n">${r.refused}</td><td class="n">${r.errors ?? 0}</td></tr>`).join("")
+      : `<tr><td colspan="9" class="sub">No requests since the service started.</td></tr>`;
+    const q = await fetch("/review?user_id=" + encodeURIComponent(manager));
+    if (!q.ok) { $("queue").innerHTML = `<div class="empty">The review queue is for Claims Managers.</div>`; return; }
+    const data = await q.json();
+    $("queue").innerHTML = data.items.length ? `<div class="scroll"><table><thead><tr><th>When</th><th>Why</th><th>Question (masked)</th><th>Answer given</th><th>Route</th></tr></thead><tbody>${
+      data.items.map((i) => `<tr><td>${esc(i.ts.replace("T", " "))}</td><td>${i.reasons.map((r) => `<span class="tag">${esc(r)}</span>`).join("")}</td><td>${esc(i.question)}</td><td>${esc(i.answer)}</td><td>${esc(i.route)}</td></tr>`).join("")
+    }</tbody></table></div>` : `<div class="empty">Nothing waiting for review.</div>`;
+  } catch (e) { $("ver").textContent = "The service did not answer. If it was asleep, it will wake in a few seconds."; }
+}
+load(); setInterval(load, 15000);
+</script>
+</body>
+</html>

@@ -8,3 +8,4 @@ hackathon
 app/llm_cache
 app/memory.db
 app/audit.log
+app/review_queue.jsonl

@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor  # noqa: E402
 from concurrent.futures import TimeoutError as FuturesTimeout  # noqa: E402
 
 from fastapi import FastAPI, Response  # noqa: E402
-from fastapi.responses import HTMLResponse  # noqa: E402
+from fastapi.responses import HTMLResponse, JSONResponse  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
 import router  # noqa: E402
@@ -52,6 +52,11 @@ HARD_LIMIT_S = telemetry.BUDGET_S + 8  # the contract allows 60 s per answer; ne
 @app.post("/ask")
 def ask(req: Ask, response: Response):
     user = {"id": req.user.id.strip(), "role": req.user.role.strip().lower()}
+    ok, retry = telemetry.allow(user["id"])
+    if not ok:  # rate limit: one user (or everyone together) asking faster than the desk allows
+        return JSONResponse(status_code=429, headers={"Retry-After": str(retry)},
+                            content={"answer": f"Too many questions in a minute. Please wait {retry} seconds and ask again.",
+                                     "value": None, "sources": [], "refused": True})
     rec = telemetry.start(user)
     timed_out = False
     try:
@@ -87,16 +92,36 @@ def health():
     """Which storage the service is using right now (hosted or local fallback). Shows no keys."""
     import docs
     import store
-    return {"ok": True, "commit": os.environ.get("RENDER_GIT_COMMIT", "")[:7] or "local", **store.describe(),
+    return {"ok": True, "commit": telemetry.CODE_VERSION, "data_version": telemetry.DATA_VERSION, **store.describe(),
             "embeddings": "on" if docs._emb.get("matrix") is not None else ("failed" if docs._emb.get("failed") else "off/loading")}
+
+
+@app.get("/review")
+def review(user_id: str = ""):
+    """The review queue: answers a person should check (time-budget fallbacks, errors, planted instructions,
+    unreadable sources, questions no document answers). Claims Managers only; questions are stored masked."""
+    import db
+    st = db.staff(user_id.strip()) if user_id else None
+    if not st or st.get("role") != "claims_manager":
+        return JSONResponse(status_code=403, content={"detail": "The review queue is for Claims Managers."})
+    items = telemetry.review_items()
+    return {"open": sum(i["status"] == "open" for i in items), "items": items,
+            "note": "Held in memory and in app/review_queue.jsonl; cleared when the service restarts."}
+
+
+def _page(name, fallback):
+    page = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", name)
+    return open(page, encoding="utf-8").read() if os.path.exists(page) else fallback
 
 
 @app.get("/", response_class=HTMLResponse)
 def home():
-    page = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "index.html")
-    if os.path.exists(page):
-        return open(page, encoding="utf-8").read()
-    return '<p>LaneSure claims desk assistant. Try it at <a href="/docs">/docs</a>.</p>'
+    return _page("index.html", '<p>LaneSure claims desk assistant. Try it at <a href="/docs">/docs</a>.</p>')
+
+
+@app.get("/dashboard", response_class=HTMLResponse)
+def dashboard():
+    return _page("dashboard.html", '<p>Dashboard unavailable. See <a href="/metrics">/metrics</a>.</p>')
 
 
 if __name__ == "__main__":
