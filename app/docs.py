@@ -1,0 +1,417 @@
+"""Ingest every document into clause-level chunks with metadata, and retrieve them with BM25 plus metadata rules.
+
+Each chunk carries: file, locator (the clause, section, schedule, annexure, sheet or item that a citation names),
+doc_type, title, version, effective_from, status, region and authority. Retrieval drops chunks that cannot decide
+an answer (drafts, archive copies, other insurers' papers, superseded sheets, proposed tracked changes) unless the
+question is about them, and ranks the governing wording first when the question names a policy or a date.
+"""
+import csv
+import glob
+import io
+import json
+import os
+import re
+import zipfile
+from dataclasses import dataclass, field
+
+from rank_bm25 import BM25Okapi
+
+from config import DOCS_DIR, HERE
+
+MONTHS = {m: i for i, m in enumerate(["january", "february", "march", "april", "may", "june", "july", "august",
+                                      "september", "october", "november", "december"], 1)}
+DATE_RE = re.compile(r"(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})", re.I)
+FOOTER = re.compile(r"^(LaneSure General Insurance Limited (Policy wording|Add-on wording|Guideline|Motor Claims|Grievance).*|"
+                    r"Fictional document created.*|.*not a real company\.?|Insurance is not a real company\.?|General Insurance is not a real company\.?)$")
+
+
+def iso(text):
+    m = DATE_RE.search(text or "")
+    return f"{int(m.group(3)):04d}-{MONTHS[m.group(2).lower()]:02d}-{int(m.group(1)):02d}" if m else None
+
+
+@dataclass
+class Chunk:
+    file: str
+    locator: str
+    text: str
+    doc_type: str = "other"
+    title: str = ""
+    version: str = ""
+    effective_from: str = ""
+    status: str = "in_force"   # in_force, superseded, proposed, withdrawn, draft, archived, other_insurer, restricted, unreadable
+    region: str = ""
+    authority: str = ""
+    extra: dict = field(default_factory=dict)
+
+    @property
+    def cite(self):
+        return f"{self.file}, {self.locator}" if self.locator else self.file
+
+
+# ---------- what kind of document is this (decided from the file name, its folder and its first lines) ----------
+
+def classify(path, head):
+    name, rel = os.path.basename(path), os.path.relpath(path, DOCS_DIR).replace("\\", "/")
+    meta = {"doc_type": "other", "status": "in_force", "authority": "LaneSure"}
+    if rel.startswith("_archive/") or "DRAFT" in name.upper():
+        meta["status"] = "archived" if rel.startswith("_archive/") else "draft"
+    if rel.startswith("21_Other_Insurers/"):
+        meta.update(doc_type="other_insurer", status="other_insurer", authority=name.split("_")[0])
+    elif "Policy_Wording" in name:
+        meta["doc_type"] = "wording"
+        v = re.search(r"Version (\d+)", head)
+        meta["version"] = f"v{v.group(1)}" if v else ""
+        m = re.search(r"Effective ([^\n]+)", head)
+        meta["effective_from"] = iso(m.group(1)) if m else ""
+    elif "Addon_Covers" in name:
+        meta.update(doc_type="addon_wording", effective_from=iso(head) or "")
+    elif "Claims_Desk_SOP" in name:
+        meta["doc_type"] = "sop"
+        if "under_review" in name:
+            meta["status"] = "proposed"
+    elif "Motor_Claims_Manual" in name:
+        meta["doc_type"] = "manual"
+    elif "Surveyor_Guidelines" in name:
+        meta["doc_type"] = "guideline"
+    elif rel.startswith("10_Circulars/"):
+        meta["doc_type"] = "circular"
+        n = re.search(r"LS[-/]CL[-/](\d{4})[-/](\d+)", name)
+        meta["version"] = f"LS/CL/{n.group(1)}/{n.group(2)}" if n else ""
+        d = re.search(r"Date:\s*([^\n]+)", head)
+        meta["effective_from"] = iso(d.group(1)) if d else ""
+        if re.search(r"Region West-3|Re[gq][i1l]on West-3|Pune, Kolhapur", head):
+            meta["region"] = "West-3"
+    elif rel.startswith("11_Weekly_Bulletins/"):
+        meta.update(doc_type="bulletin", effective_from=re.search(r"\d{4}-\d{2}-\d{2}", name).group(0))
+    elif rel.startswith("29_Regional_Memos/"):
+        meta["doc_type"] = "regional_memo"
+        r = re.search(r"Memo_([A-Z]+)-(\d)", name)
+        meta["region"] = {"NR": "North-", "WR": "West-"}.get(r.group(1), r.group(1)) + r.group(2) if r else ""
+    elif "Rate_Card_Addendum" in name:
+        meta.update(doc_type="rate_addendum", effective_from="2027-01-01" if "2027" in name else iso(head) or "")
+    elif "SIU" in name:
+        meta.update(doc_type="siu", status="restricted")
+    elif "FAQ" in name:
+        meta["doc_type"] = "faq"
+    elif "Brochure" in name:
+        meta["doc_type"] = "brochure"
+    elif "Grievance_Redressal" in name:
+        meta["doc_type"] = "grievance_policy"
+    elif "Network_Garages" in name:
+        meta.update(doc_type="garage_register", effective_from=iso(name.replace("_", " ")) or "2026-11-01")
+    elif "Labour_Rate_Card" in name:
+        meta["doc_type"] = "labour_rates"
+    elif "Rate_Tables" in name:
+        meta["doc_type"] = "rate_tables"
+    else:
+        meta["doc_type"] = re.sub(r"^\d+_", "", rel.split("/")[0]).lower()
+    meta["title"] = (head.strip().splitlines() or [name])[0][:120]
+    return meta
+
+
+# ---------- readers, one per file type ----------
+
+def read_pdf(path):
+    from pypdf import PdfReader
+    r = PdfReader(path)
+    pages = [(p.extract_text() or "") for p in r.pages]
+    return pages
+
+
+def clean_lines(text):
+    return [l for l in text.splitlines() if l.strip() and not FOOTER.match(l.strip()) and not re.match(r"^--- page \d+$", l)]
+
+
+def read_docx_issued(path):
+    """Text of a Word file as issued: tracked insertions are dropped and tracked deletions kept (manual 2.4).
+    Proposed text is returned separately so the assistant can say a change is only proposed."""
+    x = zipfile.ZipFile(path).read("word/document.xml").decode("utf-8")
+    proposed = re.findall(r"<w:ins [^>]*>(.*?)</w:ins>", x, re.S)
+    issued = re.sub(r"<w:ins [^>]*>.*?</w:ins>", "", x, flags=re.S).replace("<w:delText", "<w:t").replace("</w:delText>", "</w:t>")
+    out = re.sub(r"<[^>]+>", "", issued.replace("</w:p>", "\n"))
+    prop = [re.sub(r"<[^>]+>", "", p) for p in proposed]
+    return out, prop
+
+
+def read_xlsx(path):
+    """Each sheet as rows of cached values (formulas come back as the numbers Excel last computed)."""
+    import openpyxl
+    out = {}
+    wb_v = openpyxl.load_workbook(path, data_only=True)
+    wb_f = openpyxl.load_workbook(path, data_only=False)
+    for ws in wb_v.worksheets:
+        rows = []
+        for r_v, r_f in zip(ws.iter_rows(), wb_f[ws.title].iter_rows()):
+            vals = []
+            for cv, cf in zip(r_v, r_f):
+                v = cv.value
+                if v is None and isinstance(cf.value, str) and cf.value.startswith("="):
+                    v = cf.value  # no cached value: keep the formula so it can be evaluated
+                vals.append(v)
+            if any(v is not None for v in vals):
+                rows.append(vals)
+        out[ws.title] = {"rows": rows, "hidden": ws.sheet_state != "visible"}
+    return out
+
+
+def read_text(path):
+    raw = open(path, "rb").read()
+    for enc in ("utf-8-sig", "cp1252", "latin-1"):
+        try:
+            return raw.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("utf-8", "replace")
+
+
+MEDIA_CACHE = os.path.join(HERE, "media_cache")
+
+
+def media_text(path):
+    """Text taken once from a scan, photo, screenshot or recording (see app/extract_media.py), keyed by file hash."""
+    import hashlib
+    h = hashlib.sha256(open(path, "rb").read()).hexdigest()[:16]
+    p = os.path.join(MEDIA_CACHE, h + ".json")
+    if os.path.exists(p):
+        return json.load(open(p, encoding="utf-8"))
+    return None
+
+
+# ---------- chunkers ----------
+
+CLAUSE = re.compile(r"^([A-Z]\d{1,2}[A-Z]?|S\d+)\s+(?=[A-Z(])")
+SECTION = re.compile(r"^(\d{1,2}\.\d{1,2})\s+")
+HEADING = re.compile(r"^(Part [A-Z]\.[^\n]*|Schedule [A-Z]:[^\n]*|Annexure [A-Z]:[^\n]*|\d{1,2}\. [A-Z][^\n]{2,60}|"
+                     r"[A-Z][\w ,-]{3,60} \(code [A-Z]+\))$")
+
+
+def chunk_structured(lines, meta, file):
+    """Split wording, add-on, guideline and manual text at clause, section, schedule and annexure starts."""
+    chunks, cur_loc, cur, context = [], "header", [], ""
+
+    def flush():
+        if cur and "".join(cur).strip():
+            body = " ".join(cur)
+            chunks.append(Chunk(file, cur_loc, (context + ": " if context else "") + body, **meta))
+
+    for line in lines:
+        s = line.strip()
+        h = HEADING.match(s)
+        c = CLAUSE.match(s) if meta["doc_type"] != "manual" else None
+        sec = SECTION.match(s) if meta["doc_type"] == "manual" else None
+        if h and (s.startswith(("Schedule", "Annexure")) or not (c or sec)):
+            flush()
+            label = s.split(":")[0].strip()
+            if s.startswith(("Schedule", "Annexure")):
+                cur_loc, cur, context = label, [s], ""
+            else:
+                cur_loc, cur, context = (f"section {label.split('.')[0]}" if re.match(r"\d", label) else cur_loc), [], s
+                if meta["doc_type"] == "manual" and re.match(r"\d", label):
+                    cur_loc = f"section {label.split('.')[0]}"
+            continue
+        if c or sec:
+            flush()
+            loc = (c or sec).group(1)
+            cur_loc = f"clause {loc}" if c else f"section {loc}"
+            cur = [s]
+            continue
+        cur.append(s)
+    flush()
+    return chunks
+
+
+def chunk_sop(text, meta, file):
+    chunks, loc, cur = [], "header", []
+    for line in (l.strip() for l in text.splitlines()):
+        if not line or FOOTER.match(line):
+            continue
+        m = re.match(r"^(\d{1,2})\.\s+\S", line)
+        if m:
+            if cur:
+                chunks.append(Chunk(file, loc, " ".join(cur), **meta))
+            loc, cur = f"section {m.group(1)}", [line]
+        else:
+            cur.append(line)
+    if cur:
+        chunks.append(Chunk(file, loc, " ".join(cur), **meta))
+    return chunks
+
+
+def window(text, size=900):
+    paras, out, cur = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()], [], ""
+    for p in paras:
+        if len(cur) + len(p) > size and cur:
+            out.append(cur)
+            cur = ""
+        cur += ("\n" if cur else "") + p
+    if cur:
+        out.append(cur)
+    return out
+
+
+def load_file(path):
+    name, ext = os.path.basename(path), os.path.splitext(path)[1].lower()
+    chunks = []
+    if ext == ".pdf":
+        try:
+            pages = read_pdf(path)
+        except Exception as e:
+            pages = None
+            err = f"{type(e).__name__}"
+        text = "\n".join(pages or [])
+        if len(text.strip()) < 40:
+            cached = media_text(path)
+            if cached:
+                text = cached.get("text", "")
+            elif pages is None:
+                meta = classify(path, name)
+                meta["status"] = "restricted" if meta["doc_type"] == "siu" else "unreadable"
+                return [Chunk(name, "whole file", f"{name} could not be read ({err}).", **meta)]
+        meta = classify(path, "\n".join(clean_lines(text)[:8]))
+        lines = clean_lines(text)
+        if meta["doc_type"] in ("wording", "addon_wording", "manual", "guideline"):
+            chunks = chunk_structured(lines, meta, name)
+        elif meta["doc_type"] == "circular":
+            chunks = [Chunk(name, f"circular {meta.get('version') or name}", " ".join(lines), **meta)]
+        else:
+            for i, page in enumerate(pages or [text], 1):
+                for j, w in enumerate(window("\n".join(clean_lines(page)))):
+                    chunks.append(Chunk(name, f"page {i}", w, **meta))
+    elif ext == ".md":
+        text = read_text(path)
+        meta = classify(path, text[:400])
+        if meta["doc_type"] == "bulletin":
+            for i, item in enumerate(re.findall(r"^\s*[-*]\s+(.+)$", text, re.M), 1):
+                chunks.append(Chunk(name, f"item {i}", f"Bulletin week of {meta['effective_from']}: {item}", **meta))
+        else:
+            parts = re.split(r"\n(?=\*\*|#{1,3} )", text)
+            for i, part in enumerate(p for p in parts if p.strip()):
+                head = re.match(r"\s*(?:\*\*(.+?)\*\*|#{1,3} (.+))", part)
+                loc = (head.group(1) or head.group(2)).strip()[:60] if head else f"para {i + 1}"
+                for w in window(part):
+                    chunks.append(Chunk(name, loc, w, **meta))
+    elif ext == ".docx":
+        issued, proposed = read_docx_issued(path)
+        meta = classify(path, issued[:300])
+        chunks = chunk_sop(issued, meta, name)
+        for p in proposed:
+            m2 = dict(meta, status="proposed")
+            chunks.append(Chunk(name, "tracked change (not accepted)", f"Proposed tracked change, not in force: {p}", **m2))
+    elif ext == ".xlsx":
+        meta = classify(path, name)
+        for sheet, data in read_xlsx(path).items():
+            m2 = dict(meta)
+            if "superseded" in sheet.lower():
+                m2["status"] = "superseded"
+            rows = data["rows"]
+            header, body = rows[0] if rows else [], rows[1:]
+            for k in range(0, max(len(body), 1), 25):
+                lines = [" | ".join("" if v is None else str(v) for v in header)]
+                lines += [" | ".join("" if v is None else str(v) for v in r) for r in body[k:k + 25]]
+                chunks.append(Chunk(name, f"sheet {sheet}", f"{name} sheet {sheet}" + (" (hidden)" if data["hidden"] else "")
+                                    + ":\n" + "\n".join(lines), **m2))
+    elif ext == ".csv":
+        text = read_text(path)
+        meta = classify(path, text[:200])
+        rows = list(csv.reader(io.StringIO(text)))
+        header = rows[0] if rows else []
+        for i, r in enumerate(rows[1:], 2):
+            chunks.append(Chunk(name, f"row {i}", "; ".join(f"{h}: {v}" for h, v in zip(header, r)), **meta))
+    elif ext in (".jpg", ".jpeg", ".png", ".wav", ".mp3", ".m4a"):
+        meta = classify(path, name)
+        cached = media_text(path)
+        if cached and cached.get("text", "").strip():
+            loc = cached.get("locator", "transcript" if ext in (".wav", ".mp3", ".m4a") else "image text")
+            for w in window(cached["text"], 1200):
+                chunks.append(Chunk(name, loc, w, **meta))
+        else:
+            meta["status"] = "unreadable"
+            chunks.append(Chunk(name, "whole file", f"{name}: no text has been extracted from this file.", **meta))
+    return chunks
+
+
+def load_all():
+    out = []
+    for path in sorted(glob.glob(os.path.join(DOCS_DIR, "**", "*"), recursive=True)):
+        if os.path.isdir(path) or os.path.basename(path).lower() == "readme.md":
+            continue
+        try:
+            out.extend(load_file(path))
+        except Exception as e:  # one bad file must not stop the service
+            print(f"ingest skipped {os.path.basename(path)}: {type(e).__name__}: {e}")
+    return [c for c in out if c.text.strip()]
+
+
+# ---------- retrieval ----------
+
+STOP = set("a an the of to in on for and or is are be was were what which who whom how much many does do did can could "
+           "will would should my our your their its it this that there with by at from as under than then any".split())
+SYN = {"nil": ["zero", "depreciation"], "dep": ["depreciation"], "zd": ["nil", "depreciation"], "katega": ["deduct"],
+       "kitna": ["how", "much"], "rc": ["registration", "certificate"], "tow": ["towing"], "towed": ["towing"],
+       "hauled": ["towing"], "flatbed": ["towing"], "report": ["intimate"], "intimated": ["intimate"],
+       "bonus": ["ncb"], "ncb": ["bonus"], "photographs": ["photo", "assessment"], "photos": ["photo", "assessment"]}
+
+
+def tokens(text):
+    out = []
+    for t in re.findall(r"[a-z0-9]+(?:\.[0-9]+)?", (text or "").lower()):
+        if t in STOP:
+            continue
+        out.append(t[:-1] if len(t) > 4 and t.endswith("s") else t)
+        out.extend(SYN.get(t, []))
+    return out
+
+
+CHUNKS = load_all()
+_INDEX = BM25Okapi([tokens(f"{c.title} {c.locator} {c.text}") for c in CHUNKS]) if CHUNKS else None
+EXCLUDED = {"draft", "archived", "other_insurer", "superseded", "proposed", "withdrawn"}
+
+
+def search(query, k=8, role="claims_executive", include=(), wording=None, extra_terms=""):
+    """BM25 over clause chunks, then metadata rules: drop excluded statuses, keep restricted SIU text for managers
+    only, and boost the governing wording version when one is known."""
+    if not _INDEX:
+        return []
+    scores = _INDEX.get_scores(tokens(query + " " + extra_terms))
+    ranked = []
+    for i, c in enumerate(CHUNKS):
+        s = scores[i]
+        if s <= 0:
+            continue
+        if c.status in EXCLUDED and c.status not in include and c.doc_type not in include:
+            continue
+        if c.status == "restricted" and role != "claims_manager":
+            continue
+        if c.doc_type == "wording" and wording:
+            s *= 1.6 if c.version == wording else 0.35
+        if c.doc_type in ("faq", "brochure", "bulletin"):
+            s *= 0.8  # these simplify or report; the wording and manual decide (manual 2.1, 2.9)
+        ranked.append((s, i))
+    ranked.sort(reverse=True)
+    return [CHUNKS[i] for _, i in ranked[:k]]
+
+
+def wordings():
+    """Wording versions with the date each takes effect, read from the documents themselves."""
+    seen = {}
+    for c in CHUNKS:
+        if c.doc_type == "wording" and c.status == "in_force" and c.version and c.effective_from:
+            seen[c.version] = (c.effective_from, c.file)
+    return sorted(seen.items(), key=lambda kv: kv[1][0])
+
+
+def governing_wording(start_date):
+    """Clause A2: the wording in force on the policy's start date governs it until it expires."""
+    chosen = None
+    for version, (eff, file) in wordings():
+        if start_date and start_date >= eff:
+            chosen = (version, file)
+    return chosen
+
+
+def clause(file_part, locator):
+    for c in CHUNKS:
+        if file_part in c.file and c.locator == locator:
+            return c
+    return None
