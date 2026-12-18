@@ -7,15 +7,15 @@ Made by `python eval/retrieval_eval.py` over 42 questions in `eval/retrieval_set
 | Set-up | Recall@1 | Recall@5 | Exclusion checks passed |
 |---|---|---|---|
 | bm25_raw | 46% | 67% | 0 of 3 |
-| bm25_glossary | 46% | 77% | 0 of 3 |
-| full | 54% | 79% | 3 of 3 |
-| full_context | 54% | 82% (in context) | 3 of 3 |
+| bm25_glossary | 46% | 79% | 0 of 3 |
+| full | 56% | 82% | 3 of 3 |
+| full_context | 56% | 85% (in context) | 3 of 3 |
 
 ## By source type (set-up `full_context`, what the model sees)
 
 | Source type | Questions | Recall@1 | In context |
 |---|---|---|---|
-| text_pdf | 23 | 61% | 96% |
+| text_pdf | 23 | 65% | 100% |
 | word | 4 | 50% | 100% |
 | spreadsheet | 2 | 50% | 100% |
 | markdown | 2 | 100% | 100% |
@@ -27,7 +27,6 @@ Made by `python eval/retrieval_eval.py` over 42 questions in `eval/retrieval_set
 
 | Question | Type | Deciding source | Top 3 retrieved |
 |---|---|---|---|
-| R02 | text_pdf | 02_Policy_Wording_Private_Car_v3, clause F1 | 02_Policy_Wording_Private_Car_v3.pdf, clause A1; 02_Policy_Wording_Private_Car_v3.pdf, clause A2; 02_Policy_Wording_Private_Car_v3.pdf, clause C1 |
 | R32 | scan | Circular_LS-CL-2026-41,  | Circular_LS-CL-2026-40.pdf, circular LS/CL/2026/40; bulletin_2026-11-23.md, item 1; 16_Motor_Claims_Manual_2026.pdf, section 1.23 |
 | R34 | scan | Circular_LS-CL-2026-33,  | Circular_LS-CL-2026-36.pdf, circular LS/CL/2026/36; bulletin_2026-09-14.md, item 1; Circular_LS-CL-2026-23.pdf, circular LS/CL/2026/23 |
 | R36 | image | SV-26-0002811_field_note,  | 16_Motor_Claims_Manual_2026.pdf, section 4.6; 16_Motor_Claims_Manual_2026.pdf, section 1.17; SV-26-0002811_field_note.jpg, whole file |

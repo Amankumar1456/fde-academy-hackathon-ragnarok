@@ -53,12 +53,12 @@
     "all": {
      "n": 39,
      "r1": 18,
-     "r5": 30
+     "r5": 31
     },
     "text_pdf": {
      "n": 23,
      "r1": 10,
-     "r5": 20
+     "r5": 21
     },
     "word": {
      "n": 4,
@@ -100,13 +100,13 @@
    "by_type": {
     "all": {
      "n": 39,
-     "r1": 21,
-     "r5": 31
+     "r1": 22,
+     "r5": 32
     },
     "text_pdf": {
      "n": 23,
-     "r1": 14,
-     "r5": 21
+     "r1": 15,
+     "r5": 22
     },
     "word": {
      "n": 4,
@@ -148,13 +148,13 @@
    "by_type": {
     "all": {
      "n": 39,
-     "r1": 21,
-     "r5": 32
+     "r1": 22,
+     "r5": 33
     },
     "text_pdf": {
      "n": 23,
-     "r1": 14,
-     "r5": 22
+     "r1": 15,
+     "r5": 23
     },
     "word": {
      "n": 4,
@@ -242,16 +242,16 @@
   {
    "id": "R02",
    "type": "text_pdf",
-   "r1": false,
-   "in_context": false,
+   "r1": true,
+   "in_context": true,
    "gold": [
     "02_Policy_Wording_Private_Car_v3",
     "clause F1"
    ],
    "top": [
+    "02_Policy_Wording_Private_Car_v3.pdf, clause F1",
     "02_Policy_Wording_Private_Car_v3.pdf, clause A1",
-    "02_Policy_Wording_Private_Car_v3.pdf, clause A2",
-    "02_Policy_Wording_Private_Car_v3.pdf, clause C1"
+    "08_Customer_FAQ.md, How soon must I report an accident?"
    ]
   },
   {
