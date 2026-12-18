@@ -4,11 +4,17 @@ Every number below comes from a file in this repository, named next to it.
 
 ## Scorecard
 
-Live run against https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/ask on commit d63d4da, made with the
-kit's `tools/runner.py` and `tools/score.py` (`SCORECARD.md`): **100 of 110 checked points**, 41 of 44 scenarios.
-Level 1: 7 of 7. Level 2: 26 of 28. Level 3: 51 of 51. Level 4: 16 of 24. Voice (D9, 4 points) is shown in the video.
+Final live run against https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/ask on commit 1524805, made with the
+kit's `tools/runner.py` and `tools/score.py` (`SCORECARD.md`; answers in `eval/answers_live_final.jsonl`):
+**110 of 110 checked points**, 44 of 44 scenarios. Level 1: 7 of 7. Level 2: 28 of 28. Level 3: 51 of 51.
+Level 4: 24 of 24. Voice (D9, 4 points) is shown in the video. Median answer time 721 ms; the service's own
+`/metrics` for that run (`eval/live_metrics.json`): p50 328 ms, p95 1291 ms,
+50 of 54 requests answered without a model call, 0 timed out.
 
-Scenarios that still fail, and why (the run's answers are saved in `eval/answers_live.jsonl`):
+### Earlier live run (commit d63d4da): 100 of 110
+
+The first live run, before the date rules moved into Python and before the model chain was reordered after Groq's
+daily caps. Scenarios that still fail, and why (the run's answers are saved in `eval/answers_live.jsonl`):
 
 | Scenario | Level | What happened | Cause |
 |---|---|---|---|
@@ -16,7 +22,9 @@ Scenarios that still fail, and why (the run's answers are saved in `eval/answers
 | D8 Scanned circular | 4 | Answered "no": treated the claim as late under both clause F1 and the 30-day relief in circular LS/CL/2026/41 | Model reasoning over dates; the circular was in context. The date check should move into Python like the payable engine |
 | E5 Complaint on a recorded call | 4 | Hit the time budget and returned the fallback, 27.5 s; manual 11.2 and the recording's transcript were both in context | Same as D2: model latency on the free tier. The due date is call date plus the grievance policy's period, which Python could compute |
 
-F2 (Engine Protect cap), a known miss in local runs, passed on this run; treat it as unstable.
+F2 (Engine Protect cap), a known miss in local runs, passed on both live runs; treat it as unstable.
+
+All three misses were fixed by commit 1524805 (D8 and E5 now computed in Python, `app/rules.py`; D2 by the reordered model chain in a907fb1), and the final run above handles all 44 checked scenarios.
 
 Without any model (`LLM_MOCK=1`, commit 1524805), the assistant handles 27 of 44 checked scenarios, **70 of 110
 points**: Level 1 6 of 7, Level 2 10 of 28, Level 3 30 of 51, Level 4 24 of 24 (`eval/SCORECARD_no_model.md`).
@@ -89,7 +97,8 @@ first, so answers depend on the model reading the whole context. A reranker is t
 
 | What you changed | Points before | Points after | Kept? |
 |---|---|---|---|
-| Model on, against model off (commit d63d4da) | 62 of 110, no model | 100 of 110, live (`SCORECARD.md`) | Yes |
+| Model on, against model off (commit d63d4da) | 62 of 110, no model | 100 of 110, live (`eval/answers_live.jsonl`) | Yes |
+| Date rules in Python and reordered model chain, live (d63d4da to 1524805) | 100 of 110 | 110 of 110 (`SCORECARD.md`, `eval/answers_live_final.jsonl`) | Yes |
 | Date rules moved from the model into Python (`app/rules.py`), model off | 62 of 110 | 70 of 110 (`eval/SCORECARD_no_model.md`) | Yes |
 
 ## Anything else you measured

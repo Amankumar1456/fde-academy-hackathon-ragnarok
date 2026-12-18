@@ -68,8 +68,8 @@ Every number here comes from a file in this repository: `eval/SCORECARD_no_model
 - **Context:** with 20b first, F1 (towing through endorsement E-07), F2 and E9b failed in local runs. Groq's free
   tier caps each model separately, so the order also decides which daily cap is spent first.
 - **Options:** (a) 20b first, 120b as fallback; (b) 120b first, 20b, then Gemini and OpenRouter.
-- **Chosen because:** with (b), F1, F2 and E9 all pass on the live run, and the live score is **100 of 110**
-  (`SCORECARD.md`). E9b's fix was partly retrieval: withdrawn circulars now drop out (circular chain resolver).
+- **Chosen because:** with (b), F1, F2 and E9 all pass on the live runs: **100 of 110** on d63d4da, then **110 of 110**
+  on 1524805 (`SCORECARD.md`, `eval/answers_live_final.jsonl`). E9b's fix was partly retrieval: withdrawn circulars now drop out (circular chain resolver).
 - **Trade-off:** model answers are slow on the free tier: p95 27.5 s on the routes that call a model, against
   under 0.5 s for routes that never do (`eval/live_metrics.json`). Two live misses (D2, E5) were answer-time-budget
   fallbacks, not wrong answers.
