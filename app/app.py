@@ -85,8 +85,10 @@ def metrics():
 @app.get("/health")
 def health():
     """Which storage the service is using right now (hosted or local fallback). Shows no keys."""
+    import docs
     import store
-    return {"ok": True, **store.describe()}
+    return {"ok": True, "commit": os.environ.get("RENDER_GIT_COMMIT", "")[:7] or "local", **store.describe(),
+            "embeddings": "on" if docs._emb.get("matrix") is not None else ("failed" if docs._emb.get("failed") else "off/loading")}
 
 
 @app.get("/", response_class=HTMLResponse)
