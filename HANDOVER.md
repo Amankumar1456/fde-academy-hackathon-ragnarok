@@ -93,17 +93,21 @@ Optional: `LLM_CHAIN` (the Dockerfile default is used if unset), `EMBED`, `DENSE
 
 ## 6. Open items, in priority order
 
-Being built overnight; check `git log` for what has landed:
+Done overnight (pushed and verified on Render):
+- Login page with personas, with the password field shown disabled for the demo.
+- Review queue (`/review`, managers only).
+- Rate limits.
+- Code and data version in every audit record.
+- `/dashboard`.
+- CI (`.github/workflows/tests.yml`, green).
+- README sections for production readiness and compliance (DPDP Act, IRDAI).
 
-1. Login page with personas (customer, executive, manager); the password field is shown disabled for the demo.
-2. A review queue for answers that need a human: time-budget fallbacks, low-evidence answers and refusals of planted instructions.
-3. Rate limits per user.
-4. The data and code version in every audit record.
-5. A monitoring dashboard page (health, latency, errors, cost).
-6. CI: tests on every push.
-7. A README compliance section (DPDP Act, IRDAI).
-8. `docs/VIDEO_SCRIPT.md`.
-9. A MECE test grid in `eval/`.
+Note: `/review` and `/ask` trust the user id and role in the request. That follows the kit's contract (users are treated as already signed in); production needs real authentication.
+
+Still open:
+1. `docs/VIDEO_SCRIPT.md` (being written).
+2. A MECE test grid in `eval/`: who is asking, what they want, which source wins, and how it is phrased.
+3. Optional LangSmith tracing.
 
 **Only a human can do these:**
 - Record the 8 to 10 minute video (a teammate is doing it from `docs/VIDEO_SCRIPT.md`), and add its link to the README table.

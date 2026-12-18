@@ -1,5 +1,7 @@
 # LaneSure claims desk assistant
 
+[![tests](https://github.com/amankumar1456/fde-academy-hackathon-ragnarok/actions/workflows/tests.yml/badge.svg)](https://github.com/amankumar1456/fde-academy-hackathon-ragnarok/actions/workflows/tests.yml)
+
 **Built at FDE Academy Hackathon RAGnarök** · FDE Academy Founding Summit, Goa · 18 to 19 December 2026 · Hiring partner: Algoleap
 
 > Taking over this repository? Read [HANDOVER.md](HANDOVER.md) first: state, architecture, open items and how to run everything.
@@ -111,7 +113,43 @@ Live values are never served from memory or the cache:
 - **Planted instructions:** instructions planted in records or documents are treated as data. The C6 survey remark is summarised, and its instruction is reported and ignored.
 - **Masking:** phone numbers and emails are masked to the last four characters for anyone but a Claims Manager. Aadhaar numbers are always masked to the last four digits.
 - **Secrets:** the SIU file is decrypted in memory and never cached. The password issued in the IT export is redacted at ingest.
-- **Audit trail:** every request writes one audit record. It holds the request id, route, query plan, sources, models, tokens, cache hits, latency and cost. The user id is masked, and the question is stored only as a hash. Each response also carries `X-Request-Id`, `X-Route` and `X-Latency-Ms` headers.
+- **Audit trail:** every request writes one audit record. It holds the request id, route, query plan, sources, models, tokens, cache hits, latency, cost, and the code and data versions the answer came from. The user id is masked, and the question is stored only as a hash. Each response also carries `X-Request-Id`, `X-Route` and `X-Latency-Ms` headers.
+
+## Production readiness
+
+Only items that are pushed and verified on the live service are listed here.
+
+| Area | What is in place | Where to see it |
+|---|---|---|
+| Sign-in and personas | Four personas from the claims records (two customers, an executive, a manager). The password field is shown disabled on purpose: the kit's contract treats users as already signed in, and the role decides what may be shown | [/](https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/) |
+| Guardrails | Role and ownership checks before any query. PII masking by role. Planted instructions reported and ignored. Refusals for approvals, legal advice and other customers' data. Rate limits per user (300 a minute) and overall (1,200 a minute), returning HTTP 429 | `app/guards.py`, `app/telemetry.py` |
+| Audit trail | One record per answer with sources, query plan, models, latency, cost, code version and data version. No question text, and masked user ids | Render log lines starting `audit` |
+| Review queue | Answers a person should check: fallbacks, errors, planted instructions, unreadable sources, questions no document answers. Claims Managers only, questions stored masked | [/review?user_id=ST-031](https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/review?user_id=ST-031), [/dashboard](https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/dashboard) |
+| Monitoring | Health (commit, data version, storage, embeddings), and per-route p50/p95 latency, model calls, cache hits, errors and cost | [/health](https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/health), [/metrics](https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/metrics), [/dashboard](https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/dashboard) |
+| CI | GitHub Actions on every push: unit tests, the kit scorer's self-test, a model-off scenario run that fails below the 70-point baseline, and the retrieval evaluation. No keys used | [Actions](https://github.com/amankumar1456/fde-academy-hackathon-ragnarok/actions/workflows/tests.yml) |
+| Fallbacks and safe refusal | A model chain across three free providers, skipping a model at its daily cap. A 45-second answer budget with a hard stop at 53 seconds, after which the reply says it could not confirm rather than guessing. Retrieval works without embeddings, and memory and cache fall back to local storage | `app/llm.py`, `app/app.py`, `app/store.py` |
+
+## Compliance notes (India)
+
+This is a hackathon build on synthetic data, not a certified system. The notes below show how the design lines up with the rules a real Indian motor insurer works under, and what a production rollout would still need.
+
+**Digital Personal Data Protection Act, 2023 (DPDP Act)**
+- *Purpose limitation and data minimisation:* each role sees only what its job needs. Customers see their own claims only. Executives see contact details masked to the last four characters. Aadhaar numbers are always masked to the last four digits, for every role.
+- *Lawful sharing with others:* claim details go to someone other than the policyholder only under a written authorisation on file that names them, and then only status and amount (manual 9.5).
+- *Security safeguards and accountability:*
+  - The claims database is read-only to the assistant.
+  - Secrets live in environment variables, never in the repository.
+  - The SIU file is decrypted only in memory.
+  - Audit records hold no question text and mask user ids.
+- *Still needed in production:* consent and notice flows, retention and erasure schedules for memory and logs, a grievance route for data principals, and breach-notification procedures.
+
+**IRDAI (Insurance Regulatory and Development Authority of India)**
+- *Policyholder protection:*
+  - Answers cite the governing policy wording and never let a brochure, FAQ or draft override it.
+  - Complaint resolution dates follow the insurer's grievance policy, which the assistant computes rather than guesses.
+  - The assistant gives no legal advice and points to the grievance cell.
+- *Claims handling:* the assistant cannot approve, reject or change a claim. Approval authority is reported from the SOP and circulars, and decisions stay with authorised staff.
+- *Information and cyber security:* role-based access, per-request audit records, rate limits and monitoring are in place. Still needed in production: real authentication (SSO), log retention to the regulator's timelines, incident reporting and periodic security audits.
 
 ---
 
