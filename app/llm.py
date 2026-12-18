@@ -1,7 +1,11 @@
 """Model calls through the LLM_CHAIN fallback list (base_url|model|KEY_ENV_NAME), tried in order.
 
 Free tiers are small (hackathon/TOOLS.md: Groq allows 10 requests a minute and 100 a day per model), so:
-- answers are cached on disk by a hash of the model-independent prompt, so a repeated question costs nothing;
+- answers are cached (Upstash Redis when configured, else local files; see store.py) under a hash of the STABLE part
+  of the prompt: the question and the document clauses. Live data from the claims database is passed separately as
+  `live`; each cache entry records which live fields it used and a fingerprint of their values. A hit is served only
+  when the live values fetched for this turn are identical; otherwise the model is asked again with fresh values, so
+  a follow-up turn never replays a stale status or amount;
 - a per-minute limit (429) waits and retries the same model;
 - a per-day limit, or a model id that no longer exists, takes that model out of the chain for the rest of the run.
 """
@@ -13,11 +17,11 @@ import time
 
 from openai import OpenAI
 
-from config import HERE, MODELS
+import store
+from config import MODELS
 
 _clients = {}
 _dead = {}  # model -> time it was taken out of the chain
-CACHE_DIR = os.environ.get("LLM_CACHE_DIR", os.path.join(HERE, "llm_cache"))
 DAILY = re.compile(r"per day|tokens per day|requests per day|\bRPD\b|\bTPD\b|daily|quota", re.I)
 
 
@@ -25,37 +29,38 @@ def available():
     return any(k == "NONE" or os.environ.get(k) for _, _, k in MODELS) and not os.environ.get("LLM_MOCK")
 
 
-def _cache_path(system, user, json_mode):
-    h = hashlib.sha256(f"{json_mode}\n{system}\n{user}".encode("utf-8")).hexdigest()[:24]
-    return os.path.join(CACHE_DIR, h + ".json")
+def cache_key(system, user, json_mode):
+    return "llm:" + hashlib.sha256(f"{json_mode}\n{system}\n{user}".encode("utf-8")).hexdigest()[:24]
 
 
-def chat(system, user, max_tokens=500, json_mode=False):
-    """Return the first model's reply text, or None when no model answers."""
+def fingerprint(live):
+    return hashlib.sha256(json.dumps(live or {}, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
+def chat(system, user, max_tokens=500, json_mode=False, live=None):
+    """Return the first model's reply text, or None when no model answers.
+    `live` holds values fetched from the claims database for this turn; they are volatile and never trusted from cache."""
     if os.environ.get("LLM_MOCK"):
         return None
-    path = _cache_path(system, user, json_mode)
-    if os.path.exists(path):
-        try:
-            return json.load(open(path, encoding="utf-8"))["text"]
-        except (OSError, ValueError, KeyError):
-            pass
+    key = cache_key(system, user, json_mode)
+    fp = fingerprint(live)
+    hit = store.CACHE.get(key)
+    if hit and hit.get("live_fp", fingerprint(None)) == fp:
+        return hit["text"]
+    prompt = user + (f"\n\nLIVE DATA fetched from the claims database for this turn (current values):\n"
+                     f"{json.dumps(live, default=str)}" if live else "")
     for base_url, model, key_env in MODELS:
-        key = os.environ.get(key_env, "") if key_env != "NONE" else "none"
-        if not key or time.time() - _dead.get(model, 0) < 3600:
+        api_key = os.environ.get(key_env, "") if key_env != "NONE" else "none"
+        if not api_key or time.time() - _dead.get(model, 0) < 3600:
             continue
         text = None
         for attempt in range(3):  # per-minute limits: wait and retry before moving down the chain
-            text = _call(base_url, model, key, system, user, max_tokens, json_mode, attempt)
+            text = _call(base_url, model, api_key, system, prompt, max_tokens, json_mode, attempt)
             if text != "RETRY":
                 break
             time.sleep(4 * (attempt + 1))
         if text and text != "RETRY":
-            try:
-                os.makedirs(CACHE_DIR, exist_ok=True)
-                json.dump({"model": model, "text": text}, open(path, "w", encoding="utf-8"))
-            except OSError:
-                pass  # a read-only filesystem must not stop an answer
+            store.CACHE.set(key, {"model": model, "text": text, "live_fields": sorted(live or {}), "live_fp": fp})
             return text
     return None
 
@@ -85,8 +90,8 @@ def _call(base_url, model, key, system, user, max_tokens, json_mode, attempt):
         return "RETRY" if "RateLimit" in name and attempt < 2 else None
 
 
-def chat_json(system, user, max_tokens=500):
-    text = chat(system, user, max_tokens, json_mode=True)
+def chat_json(system, user, max_tokens=500, live=None):
+    text = chat(system, user, max_tokens, json_mode=True, live=live)
     if not text:
         return None
     m = re.search(r"\{.*\}", text, re.S)

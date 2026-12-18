@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LaneSure claims desk</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1b1f24; --muted:#5b6470; --line:#dde1e6; --accent:#0b6e4f; --warn:#a4372a; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111418; --card:#1a1f25; --ink:#e8ebef; --muted:#9aa4af; --line:#2b323a; --accent:#3ccf91; --warn:#ff8a7a; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 24px 16px 120px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+  .who { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+  select, input, button { font: inherit; color: var(--ink); background: var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+  #log { display:flex; flex-direction:column; gap:12px; }
+  .msg { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .me { align-self:flex-end; max-width:85%; background:transparent; }
+  .refused { border-color: var(--warn); }
+  .value { display:inline-block; margin-top:8px; font-weight:600; color:var(--accent); }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .chip { font-size:12px; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:2px 8px; }
+  form { position:fixed; left:0; right:0; bottom:0; background:var(--bg); border-top:1px solid var(--line); padding:12px 16px; }
+  .row { max-width:820px; margin:0 auto; display:flex; gap:8px; }
+  #q { flex:1; min-width:0; }
+  #mic.on { background: var(--accent); color: #fff; }
+  #status { max-width:820px; margin:4px auto 0; font-size:12px; color:var(--muted); min-height:16px; }
+  button { cursor:pointer; }
+</style>
+</head>
+<body>
+<main>
+  <h1>LaneSure claims desk assistant</h1>
+  <p class="sub">Answers from LaneSure's documents and claims records, with the clause it relied on. Speak or type. <a href="/docs">API docs</a></p>
+  <div class="who">
+    <select id="role" aria-label="Role">
+      <option value="claims_executive" data-id="ST-003">Claims executive (ST-003)</option>
+      <option value="claims_manager" data-id="ST-031">Claims manager (ST-031)</option>
+      <option value="customer" data-id="CU-12225">Customer (CU-12225)</option>
+    </select>
+    <input id="uid" value="ST-003" aria-label="User ID" size="10">
+    <label style="display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)"><input type="checkbox" id="speak" checked> Read answers aloud</label>
+  </div>
+  <div id="log" aria-live="polite"></div>
+</main>
+<form id="f">
+  <div class="row">
+    <button type="button" id="mic" title="Hold a conversation by voice">🎤</button>
+    <input id="q" placeholder="Ask about a claim, a clause or a garage" autocomplete="off">
+    <button>Ask</button>
+  </div>
+  <div id="status"></div>
+</form>
+<script>
+// Voice in: the browser's Web Speech API (free, Chrome or Edge). Voice out: speechSynthesis. No keys, no server audio.
+const $ = (id) => document.getElementById(id);
+const conv = "web-" + Math.random().toString(36).slice(2, 10);
+$("role").onchange = () => { $("uid").value = $("role").selectedOptions[0].dataset.id; };
+
+function add(html, cls) { const d = document.createElement("div"); d.className = "msg " + (cls || ""); d.innerHTML = html; $("log").appendChild(d); d.scrollIntoView({behavior: "smooth"}); return d; }
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+async function ask(text) {
+  if (!text.trim()) return;
+  add(esc(text), "me");
+  $("status").textContent = "Thinking…";
+  try {
+    const r = await fetch("/ask", { method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ question: text, user: { id: $("uid").value.trim(), role: $("role").value }, conversation_id: conv }) });
+    const a = await r.json();
+    const chips = (a.sources || []).map((s) => `<span class="chip">${esc(s)}</span>`).join("");
+    add(`${esc(a.answer).replace(/\n/g, "<br>")}` + (a.value !== null && a.value !== undefined ? `<div class="value">${esc(a.value)}</div>` : "")
+        + (a.refused ? `<div class="value" style="color:var(--warn)">Declined</div>` : "") + `<div class="chips">${chips}</div>`, a.refused ? "refused" : "");
+    if ($("speak").checked) say(a.answer);
+    $("status").textContent = "";
+  } catch (e) { $("status").textContent = "The service did not answer. If it was asleep, try again in a few seconds."; }
+}
+
+function say(text) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(String(text).replace(/₹/g, "rupees ").replace(/\(.*?\)/g, ""));
+  u.lang = "en-IN"; u.rate = 1.02;
+  speechSynthesis.speak(u);
+}
+
+const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+$("mic").onclick = () => {
+  if (!Rec) { $("status").textContent = "Voice input needs Chrome or Edge."; return; }
+  if (rec) { rec.stop(); return; }
+  rec = new Rec(); rec.lang = "en-IN"; rec.interimResults = true; rec.continuous = false;
+  $("mic").classList.add("on"); $("status").textContent = "Listening…"; speechSynthesis.cancel();
+  let finalText = "";
+  rec.onresult = (e) => { finalText = Array.from(e.results).map((r) => r[0].transcript).join(" "); $("q").value = finalText; };
+  rec.onend = () => { $("mic").classList.remove("on"); rec = null; $("status").textContent = ""; if (finalText) { $("q").value = ""; ask(finalText); } };
+  rec.onerror = (e) => { $("status").textContent = "Microphone: " + e.error; };
+  rec.start();
+};
+$("f").onsubmit = (e) => { e.preventDefault(); const t = $("q").value; $("q").value = ""; ask(t); };
+</script>
+</body>
+</html>

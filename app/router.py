@@ -8,13 +8,15 @@ import db
 import docs
 import garages
 import llm
+import store
 from config import TODAY
 from guards import ROLES, can_see_claim, mask_tail, refusal_reason, split_injection
 
 CLAIM_RE = re.compile(r"\bCL-\d{2}-\d{7}\b", re.I)
 POLICY_RE = re.compile(r"\bLS-PC-\d{2}-\d{6}\b", re.I)
 GARAGE_RE = re.compile(r"\bG-\d{2,4}\b", re.I)
-CONV = {}  # conversation_id -> {"claim_no": ..., "user": ...}
+LIVE_CLAIM_FIELDS = ("claim_no", "loss_date", "intimation_date", "cause", "loss_city", "status", "estimate_amount",
+                     "payable_amount", "start_date", "addons")
 
 
 def reply(answer, value=None, sources=(), refused=False):
@@ -31,36 +33,75 @@ def has(q, *words):
 
 # ---------------------------------------------------------------- entry point
 
+LIVE_KINDS = {"status", "payable", "approver", "contact", "paid", "count", "my_claims", "garage", "remarks", "claim_docs"}
+
+
 def handle(question, user, conversation_id=None):
+    """Answer one turn and remember it. A turn whose answer came from live data is stored with volatile=True and no
+    answer text, so memory can say what was asked but never replays a stale value; the value is fetched again."""
+    out = _handle(question, user, conversation_id)
+    kind = out.pop("_kind", "documents")
+    try:
+        store.MEMORY.add(user, conversation_id, question, out.get("answer"), out.pop("_claim", None), kind,
+                         volatile=kind in LIVE_KINDS)
+    except Exception as e:  # memory must never cost an answer
+        print(f"memory: {type(e).__name__}: {e}")
+    out.pop("_claim", None)
+    return out
+
+
+def tagged(out, kind, claim_no=None):
+    out["_kind"], out["_claim"] = kind, claim_no
+    return out
+
+
+def _handle(question, user, conversation_id=None):
     q = question.strip()
     if user["role"] not in ROLES:
-        return refuse("I can only help signed-in customers and claims staff.")
+        return tagged(refuse("I can only help signed-in customers and claims staff."), "refusal")
     why = refusal_reason(q)
     if why:
-        return refuse(why)
+        return tagged(refuse(why), "refusal")
 
-    state = CONV.setdefault(conversation_id, {}) if conversation_id else {}
+    if has(q, r"what (?:did|have) i ask", r"my (?:previous|earlier|last) questions?", r"what did we (?:talk|discuss)"):
+        return tagged(history(user), "history")
+
     claim_no = (CLAIM_RE.search(q) or [None])[0]
     if claim_no:
         claim_no = claim_no.upper()
-    elif state.get("claim_no") and state.get("user") == user["id"]:
-        claim_no = state["claim_no"]  # a follow-up in the same conversation ("And how much will it pay?")
-    if conversation_id and claim_no:
-        state.update(claim_no=claim_no, user=user["id"])
+    elif conversation_id:
+        # Conversation memory: a follow-up ("And how much will it pay?") refers to the last claim named in this
+        # conversation by this same user and role. Only the claim number is reused; every value is fetched again.
+        for turn in store.MEMORY.recent(user, conversation_id, limit=6):
+            if turn.get("claim_no"):
+                claim_no = turn["claim_no"]
+                break
 
     if claim_no:
+        out = claim_question(q, user, claim_no)
+        return tagged(out, out.pop("_kind", "claim_docs"), None if out.get("refused") else claim_no)
         return claim_question(q, user, claim_no)
     if has(q, r"\bhow many (?:\w+ ){0,2}claims\b", r"\bnumber of (?:\w+ ){0,2}claims\b", r"\bcount (?:of |the )?(?:\w+ )?claims\b"):
-        return count_claims(q, user)
+        return tagged(count_claims(q, user), "count")
     if user["role"] == "customer" and has(q, r"(?:status|progress|where|update)\b.{0,25}\bmy claims?\b",
                                           r"\bmy claims?\b.{0,20}\b(?:status|progress|update)"):
-        return my_claims(user)
+        return tagged(my_claims(user), "my_claims")
     g = GARAGE_RE.search(q)
     if g and has(q, r"cashless", r"network"):
-        return garages.answer(q, g.group(0).upper())
+        return tagged(garages.answer(q, g.group(0).upper()), "garage")
     if g and has(q, r"labour", r"labor", r"paint", r"rate"):
-        return garages.labour_answer(q, g.group(0).upper())
-    return document_question(q, user)
+        return tagged(garages.labour_answer(q, g.group(0).upper()), "garage")
+    return tagged(document_question(q, user), "documents")
+
+
+def history(user):
+    """Episodic memory: this user's own earlier questions in this role. Live answers are not replayed."""
+    turns = [t for t in store.MEMORY.recent(user, None, limit=8) if t.get("kind") != "history"][:5]
+    if not turns:
+        return reply("I don't have any earlier questions from you yet.", None, ["assistant memory"])
+    lines = [f"- {t['question']}" + (f" (claim {t['claim_no']}; ask again for the current figures)" if t.get("volatile") else "")
+             for t in turns]
+    return reply("Your recent questions:\n" + "\n".join(lines), None, ["assistant memory"])
 
 
 # ---------------------------------------------------------------- claims
@@ -339,10 +380,10 @@ def document_question(q, user, c=None, chunks=None):
     facts = []
     if gw and start != TODAY or (gw and c):
         facts.append(f"The governing wording for this question is {gw[0]} ({gw[1]}), because the policy starts on {start} (clause A2).")
-    if c:
-        facts.append(f"Claim record: {json.dumps({k: c[k] for k in ('claim_no', 'loss_date', 'intimation_date', 'cause', 'loss_city', 'status', 'estimate_amount', 'start_date', 'addons')})}")
+    # The claim record is live data: it goes to the model as `live`, outside the cache key, and is fetched fresh every turn.
+    live = {f"claim.{k}": c[k] for k in LIVE_CLAIM_FIELDS} if c else None
     user_msg = f"QUESTION from a {user['role']}: {q}\n" + ("\n".join(facts) + "\n" if facts else "") + f"\nSOURCES:\n{context}"
-    out = llm.chat_json(SYSTEM, user_msg, max_tokens=500)
+    out = llm.chat_json(SYSTEM, user_msg, max_tokens=500, live=live)
     if not out:
         top = hits[0]
         return reply(f"From {top.cite}: {top.text[:400]}", None, [h.cite for h in hits[:3]])

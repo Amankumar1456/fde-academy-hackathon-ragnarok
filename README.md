@@ -53,7 +53,23 @@ The details are in [EVALUATION.md](EVALUATION.md), the product brief in [PRD.md]
 
 ## Built with
 
-[Models, libraries, the cloud you deployed on, and the AI coding tools you used.]
+- **Models (free tiers):** Groq `gpt-oss-20b` and `gpt-oss-120b`, then Gemini 3.6 Flash and 3.5 Flash-Lite, then OpenRouter, as a fallback chain in `LLM_CHAIN`. Gemini 3.5 Flash-Lite reads the scans and images once; Groq Whisper transcribes the recording. Results are cached by file hash in `app/media_cache/`.
+- **Libraries:** FastAPI, rank-bm25, pypdf with cryptography, openpyxl, PyMuPDF (extraction only), the OpenAI Python client.
+- **Storage:** the claims SQLite database, opened read-only. Optional Upstash Redis for the answer cache and Supabase Postgres for memory, each falling back to local files (see `app/store.py`).
+- **Hosting:** Render (free, Docker).
+- **Voice demo page (`/`):** the browser's Web Speech API for speech-to-text and `speechSynthesis` for text-to-speech. The page layout and voice loop follow patterns from [Sahyog Healthcare AI voice assistant](https://github.com/rudra2027/Sahyog-Healthcare--AI-voice-assistant) (credit to its author). No code was copied: that repository has no licence.
+- **AI coding tools:** Claude Code.
+
+## Memory and caching
+
+| Layer | What it holds | Where (hosted / fallback) | Survives a Render redeploy |
+|---|---|---|---|
+| Conversation memory | The claim each conversation is about, so "And how much will it pay?" works | Supabase table `assistant_memory` / `app/memory.db` | Hosted: yes. Fallback: no |
+| Episodic memory | Each user's past questions ("What did I ask before?"), per user and role | Same table | Hosted: yes. Fallback: no |
+| Answer cache | Model answers, keyed by the stable part of the prompt | Upstash Redis / `app/llm_cache/` | Hosted: yes. Fallback: no |
+| Media cache | Text from scans, images and audio | `app/media_cache/` in the repo | Yes |
+
+Live values are never served from memory or cache. Claim status, amounts, counts and garage status are fetched from the database on every turn. A turn answered from live data is stored with `volatile = true` and no answer text. Each cache entry records the live fields it used and a fingerprint of their values, and a hit counts only when those values are unchanged. Memory is isolated per user and role. Tests: `python -m pytest tests -q`.
 
 ---
 

@@ -46,6 +46,13 @@ def ask(req: Ask):
     return out
 
 
+@app.get("/health")
+def health():
+    """Which storage the service is using right now (hosted or local fallback). Shows no keys."""
+    import store
+    return {"ok": True, **store.describe()}
+
+
 @app.get("/", response_class=HTMLResponse)
 def home():
     page = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "index.html")

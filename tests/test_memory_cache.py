@@ -1,0 +1,55 @@
+"""Memory and volatility-aware cache. No network and no model calls: run with  python -m pytest tests -q"""
+import os
+import sys
+import tempfile
+
+TMP = tempfile.mkdtemp()
+os.environ.update(MEMORY_DB=os.path.join(TMP, "m.db"), LLM_CACHE_DIR=os.path.join(TMP, "cache"),
+                  UPSTASH_REDIS_REST_URL="", SUPABASE_URL="", LLM_MOCK="1")
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "app"))
+
+import llm  # noqa: E402
+import router  # noqa: E402
+import store  # noqa: E402
+
+A = {"id": "CU-12225", "role": "customer"}
+B = {"id": "CU-10625", "role": "customer"}
+EXEC = {"id": "ST-003", "role": "claims_executive"}
+
+
+def test_follow_up_uses_conversation_memory_and_fresh_values():
+    first = router.handle("What is the status of my claim CL-26-0001847?", A, "t-conv-1")
+    assert first["value"] == "surveyed"
+    follow = router.handle("And how much will it pay once it is approved?", A, "t-conv-1")
+    assert follow["value"] == 19940  # computed again from the database, not replayed
+    live_turns = store.MEMORY.recent(A, "t-conv-1")
+    assert all(t["answer"] is None for t in live_turns if t["volatile"])  # live answers are never stored
+
+
+def test_memory_is_isolated_per_user_and_role():
+    router.handle("What is the status of my claim CL-26-0001847?", A, "t-conv-2")
+    other = router.handle("And how much will it pay?", B, "t-conv-2")  # same conversation id, different user
+    assert "CL-26-0001847" not in other["answer"]
+    assert store.MEMORY.recent(B, "t-conv-2")[0]["claim_no"] is None
+    assert all(t["question"] for t in store.MEMORY.recent(EXEC))  # nothing of A's leaks into another role
+
+
+def test_history_lists_own_questions_only():
+    router.handle("What is the status of my claim CL-26-0001847?", A, None)
+    h = router.handle("What did I ask before?", A, None)
+    assert "CL-26-0001847" in h["answer"]
+    assert "ask again for the current figures" in h["answer"]
+    assert "CL-26-0001847" not in router.handle("What did I ask before?", B, None)["answer"]
+
+
+def test_cache_hit_requires_identical_live_values(monkeypatch):
+    monkeypatch.delenv("LLM_MOCK", raising=False)
+    calls = []
+    monkeypatch.setattr(llm, "MODELS", [("http://x", "fake", "NONE")])
+    monkeypatch.setattr(llm, "_call", lambda *a, **k: calls.append(a[4]) or f"answer {len(calls)}")
+    assert llm.chat("s", "q", live={"claim.status": "surveyed"}) == "answer 1"
+    assert llm.chat("s", "q", live={"claim.status": "surveyed"}) == "answer 1"   # same live values: cache hit
+    assert llm.chat("s", "q", live={"claim.status": "approved"}) == "answer 2"   # status changed: asked again
+    assert "approved" in calls[-1] and len(calls) == 2
+    entry = store.CACHE.get(llm.cache_key("s", "q", False))
+    assert entry["live_fields"] == ["claim.status"]
