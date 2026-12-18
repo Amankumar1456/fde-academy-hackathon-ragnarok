@@ -8,6 +8,7 @@ import db
 import docs
 import garages
 import llm
+import rules
 import store
 import telemetry
 from config import TODAY
@@ -128,6 +129,18 @@ def claim_question(q, user, claim_no):
         return contact(user, c)
     if has(q, r"remark", r"surveyor (?:say|said|note|wrote|comment)", r"survey notes?", r"summari[sz]e the survey"):
         return remarks(c)
+    if has(q, r"complain", r"grievance") and has(q, r"by (?:what|which) date", r"deadline", r"resolve", r"due", r"by when"):
+        r = rules.complaint_due(c, TODAY)
+        if r:
+            telemetry.plan_docs(rules="call date (manual 11.2) + resolution period (Grievance Policy R2)", arithmetic="python")
+            return reply(r["answer"], r["value"], r["sources"])
+    if has(q, r"intimat\w* (?:on|in) time", r"\blate intimation", r"reported (?:on|in) time", r"\bintimated late\b",
+           r"within the (?:intimation|time) limit"):
+        r = rules.intimation(c)
+        if r:
+            telemetry.plan_docs(rules="clause F1 of the governing wording, varied by relief circulars in force",
+                                arithmetic="python")
+            return reply(r["answer"], r["value"], r["sources"])
     if has(q, r"authority", r"who (?:can|may|should|will|has to|must) approve", r"who approves", r"approver"):
         return approver_answer(c)
     if has(q, r"\bpaid\b", r"payment") and not has(q, r"will", r"payable", r"how much will"):
