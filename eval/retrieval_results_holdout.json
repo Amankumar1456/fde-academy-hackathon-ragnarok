@@ -89,12 +89,12 @@
     "all": {
      "n": 15,
      "r1": 6,
-     "r5": 14
+     "r5": 15
     },
     "text_pdf": {
      "n": 13,
      "r1": 4,
-     "r5": 12
+     "r5": 13
     },
     "word": {
      "n": 1,
@@ -117,12 +117,12 @@
     "all": {
      "n": 15,
      "r1": 6,
-     "r5": 14
+     "r5": 15
     },
     "text_pdf": {
      "n": 13,
      "r1": 4,
-     "r5": 12
+     "r5": 13
     },
     "word": {
      "n": 1,
@@ -221,7 +221,7 @@
    "id": "H06",
    "type": "text_pdf",
    "r1": false,
-   "in_context": false,
+   "in_context": true,
    "gold": [
     "16_Motor_Claims_Manual_2026",
     "Annexure A"
