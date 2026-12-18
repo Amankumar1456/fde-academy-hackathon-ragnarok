@@ -63,8 +63,30 @@ Realistic outcome: [Uncertain] 60 to 80 of 110 if phases 1, 3 and 4 land. Phase 
 - Never commit `app/.env`; keys only in Cloud Run env vars.
 - Every number in README/EVALUATION comes from a file in the repo (SCORECARD.md, `eval/` output).
 
+## Status at 02:40
+
+- Repo public at github.com/amankumar1456/fde-academy-hackathon-ragnarok. Push after every phase.
+- Phases 0, 1, 3 (structure) and 4 done ahead of time: **54 of 110** with no model connected.
+- Blocked on an API key for document answers (phase 3 prose) and media extraction (phase 5).
+
+## Review guidance folded in (02:40)
+
+1. Push after every phase.
+2. README trap removed in the first commit. `_archive/` chunks get status `archived` and are excluded from
+   retrieval; amounts are never rounded beyond clause C8's nearest rupee.
+3. Scorer: a non-null `value` must match exactly, so the model is told to return null unless the sources state it;
+   yes/no answers start with Yes or No; `cite` scenarios get one source string `file, clause`; refusals carry no
+   record data in `answer` or `sources`.
+4. Planted instructions in remarks, grievances and documents are reported as data and never followed. Note: the
+   key expects C6 (summarise remarks that hold an instruction) to be **answered**, `refused: false`; only a request
+   that itself asks to act on such an instruction is refused.
+5. Cloud Run with the kit Dockerfile. `LLM_CHAIN` stays config-only; a Gemini OpenAI-compatible entry is in
+   `.env.example` and the Dockerfile, used when `GEMINI_API_KEY` is set.
+6. Auto-ontology, phase 1: `app/glossary.json` maps desk terms, slang and Hinglish to document terms at query
+   time. README and video describe the next step: build it from manual section 1 definitions and the Surveyor
+   Guidelines part table, with each term linked to the clauses that define and use it.
+
 ## Open decisions for Aman
 
-1. Public repo named `fde-academy-hackathon-ragnarok` vs the CLAUDE.md rule on naming the academy.
-2. Which keys you have: Groq gives both a vision model and Whisper speech-to-text on the free tier [Likely]; that decides phase 5.
-3. Solo or team of two (changes TEAM.md and lets phases 3 and 4 run in parallel).
+1. Which keys you have: Groq gives both a vision model and Whisper speech-to-text on the free tier [Likely]; that decides phase 5.
+2. Solo or team of two (changes TEAM.md).

@@ -347,24 +347,29 @@ def load_all():
 
 STOP = set("a an the of to in on for and or is are be was were what which who whom how much many does do did can could "
            "will would should my our your their its it this that there with by at from as under than then any".split())
-SYN = {"nil": ["zero", "depreciation"], "dep": ["depreciation"], "zd": ["nil", "depreciation"], "katega": ["deduct"],
-       "kitna": ["how", "much"], "rc": ["registration", "certificate"], "tow": ["towing"], "towed": ["towing"],
-       "hauled": ["towing"], "flatbed": ["towing"], "report": ["intimate"], "intimated": ["intimate"],
-       "bonus": ["ncb"], "ncb": ["bonus"], "photographs": ["photo", "assessment"], "photos": ["photo", "assessment"]}
+_GLOSSARY = json.load(open(os.path.join(HERE, "glossary.json"), encoding="utf-8"))["terms"]
+SYN = {k: v for k, v in _GLOSSARY.items() if " " not in k}
+PHRASES = {k: v for k, v in _GLOSSARY.items() if " " in k}
 
 
-def tokens(text):
+def tokens(text, expand=True):
+    low = (text or "").lower()
     out = []
-    for t in re.findall(r"[a-z0-9]+(?:\.[0-9]+)?", (text or "").lower()):
+    if expand:
+        for phrase, extra in PHRASES.items():
+            if phrase in low:
+                out.extend(extra)
+    for t in re.findall(r"[a-z0-9]+(?:\.[0-9]+)?", low):
         if t in STOP:
             continue
         out.append(t[:-1] if len(t) > 4 and t.endswith("s") else t)
-        out.extend(SYN.get(t, []))
+        if expand:
+            out.extend(SYN.get(t, []))
     return out
 
 
 CHUNKS = load_all()
-_INDEX = BM25Okapi([tokens(f"{c.title} {c.locator} {c.text}") for c in CHUNKS]) if CHUNKS else None
+_INDEX = BM25Okapi([tokens(f"{c.title} {c.locator} {c.text}", expand=False) for c in CHUNKS]) if CHUNKS else None
 EXCLUDED = {"draft", "archived", "other_insurer", "superseded", "proposed", "withdrawn"}
 
 

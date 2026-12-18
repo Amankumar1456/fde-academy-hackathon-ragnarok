@@ -269,8 +269,9 @@ brochure and bulletins; a later circular beats an earlier one it replaces or wit
 proposed or withdrawn endorsements, archive copies and other insurers' documents have no effect; a regional memo
 applies only in its region. If the sources do not contain the rule asked about, say LaneSure's documents do not hold
 it and set value to "not_found". Never guess. Today is 18 December 2026.
+For a yes/no question, the answer's first word is Yes or No.
 Reply with JSON: {"answer": "<plain-English reply, 1-3 sentences, naming the deciding clause>",
-"value": "<short answer: a number, yes, no, a percentage like 40%, a period like 48 hours, a date like 23 December 2026, a role, not_found, or null>",
+"value": "<short answer: a number, yes, no, a percentage like 40%, a period like 48 hours, a date like 23 December 2026, a role, not_found; use null unless the sources state it exactly>",
 "sources": [<numbers of the sources that decide the answer, deciding one first>]}"""
 
 
