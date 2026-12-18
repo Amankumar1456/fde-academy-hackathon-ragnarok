@@ -101,7 +101,7 @@
     "all": {
      "n": 39,
      "r1": 22,
-     "r5": 38
+     "r5": 37
     },
     "text_pdf": {
      "n": 23,
@@ -126,7 +126,7 @@
     "scan": {
      "n": 4,
      "r1": 1,
-     "r5": 4
+     "r5": 3
     },
     "image": {
      "n": 3,
@@ -704,7 +704,7 @@
    "top": [
     "Circular_LS-CL-2026-43.pdf, circular LS/CL/2026/43",
     "15_Policy_Wording_Private_Car_v5.pdf, clause F3",
-    "Circular_LS-CL-2026-33_scanned.pdf, circular LS/CL/2026/33"
+    "16_Motor_Claims_Manual_2026.pdf, section 1.19"
    ]
   },
   {
@@ -718,8 +718,8 @@
    ],
    "top": [
     "Circular_LS-CL-2026-36.pdf, circular LS/CL/2026/36",
-    "Circular_LS-CL-2026-33_scanned.pdf, circular LS/CL/2026/33",
-    "bulletin_2026-10-19.md, item 1"
+    "bulletin_2026-10-19.md, item 1",
+    "bulletin_2026-09-14.md, item 1"
    ]
   },
   {
@@ -778,8 +778,8 @@
    ],
    "top": [
     "Circular_LS-CL-2026-36.pdf, circular LS/CL/2026/36",
-    "Circular_LS-CL-2026-33_scanned.pdf, circular LS/CL/2026/33",
-    "bulletin_2026-09-14.md, item 1"
+    "bulletin_2026-09-14.md, item 1",
+    "Circular_LS-CL-2026-23.pdf, circular LS/CL/2026/23"
    ]
   },
   {

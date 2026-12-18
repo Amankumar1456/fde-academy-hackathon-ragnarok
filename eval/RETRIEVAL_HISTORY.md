@@ -10,6 +10,7 @@ Each row is a run of `python eval/retrieval_eval.py` on the commit named. The cu
 | 3760e81 | Baseline: clause chunks, metadata, cross-references; media not read | 46% / 67% | 77% | 54% / 79% | 82% | 3 of 3 |
 | dae8b3b | Glossary terms and start-date parsing, made after reading this set's misses | 46% / 67% | 79% | 56% / 82% | 85% | 3 of 3 |
 | 23f5430 | Media read: vision for scans, photo and screenshot; Whisper for the recording | 49% / 82% | 95% | 56% / 97% | 100% | 3 of 3 |
+| d63d4da | Circular chain resolver (withdrawn, replaced, lapsed) and dense rescue | 49% / 82% | 95% | 56% / 95% | 100% | 3 of 3 |
 
 By source type, in context, before (dae8b3b) and after (23f5430) media reading: scans 25% → 100%, images 33% → 100%,
 audio 0% → 100%; text PDF, Word, spreadsheet and Markdown were already 100%.

@@ -30,10 +30,13 @@ Measured separately from the final answers, with no model called: `python eval/r
 |---|---|---|---|---|---|
 | BM25 over clause chunks only | 49% | 82% | 0 of 3 | 40% | 60% |
 | + query glossary (desk terms, slang, Hinglish) | 49% | 95% | 0 of 3 | 33% | 60% |
-| + metadata rules (status, version, doc type, role) | 56% | 97% | 3 of 3 | 40% | 93% |
+| + metadata rules (status, version, doc type, role, circular chain) | 56% | 95% | 3 of 3 | 40% | 93% |
 | + cross-references and dense rescue: what the model sees | 56% | **100%** in context | 3 of 3 | 40% | **100%** in context |
 
-Source: `eval/retrieval_results.md`, `eval/retrieval_results_holdout.md` (commit a84493a).
+Source: `eval/retrieval_results.md`, `eval/retrieval_results_holdout.md` (commit d63d4da). The tuning R@5 for the
+metadata row fell from 97% to 95% when the circular-chain resolver started marking LS/CL/2026/33 as withdrawn: R34
+asks what that withdrawn circular said, so the rule now keeps it out of the ranked list, and the cross-reference from
+the withdrawing circular 2026/36 brings it back into context.
 
 **By kind of source** (tuning set, what the model sees, `eval/retrieval_results.md`):
 

@@ -8,7 +8,7 @@ Made by `python eval/retrieval_eval.py retrieval_set` over 42 questions in `eval
 |---|---|---|---|
 | bm25_raw | 49% | 82% | 0 of 3 |
 | bm25_glossary | 49% | 95% | 0 of 3 |
-| full | 56% | 97% | 3 of 3 |
+| full | 56% | 95% | 3 of 3 |
 | full_context | 56% | 100% (in context) | 3 of 3 |
 | pipeline | 56% | 100% (in context) | 3 of 3 |
 
