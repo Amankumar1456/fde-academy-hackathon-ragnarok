@@ -45,6 +45,10 @@
     "inform": ["intimate"],
     "notify": ["intimate"],
     "deadline": ["within", "intimate"],
-    "how soon": ["within", "intimate"]
+    "how soon": ["within", "intimate"],
+    "physical survey": ["surveyed", "physically", "whatever", "estimate"],
+    "physically": ["physical", "survey"],
+    "referred": ["refer", "referral"],
+    "refer": ["referred"]
   }
 }

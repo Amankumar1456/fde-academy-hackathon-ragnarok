@@ -91,7 +91,7 @@ def claim_question(q, user, claim_no):
         return paid(c)
     if has(q, r"how much", r"payable", r"\bpay\b", r"\bowe\b", r"amount", r"calculate", r"work out", r"settle for"):
         return payable_answer(c, user)
-    if has(q, r"status", r"where is", r"progress", r"what.*happen"):
+    if has(q, r"\bstatus\b", r"\bwhere is (?:my|the|this|his|her) claim", r"\bprogress\b", r"what(?:'s| is) happening"):
         return status(c, user)
     return document_question(q, user, c)
 
@@ -282,6 +282,22 @@ Reply with JSON: {"answer": "<plain-English reply, 1-3 sentences, naming the dec
 "sources": [<numbers of the sources that decide the answer, deciding one first>]}"""
 
 
+def short_value(value):
+    """The contract's value is a short answer. Models sometimes add a gloss ("30% (plus ...)"): keep the leading answer."""
+    if not isinstance(value, str):
+        return value
+    v = value.strip()
+    if v.lower() in ("null", "none", "", "n/a"):
+        return None
+    for pat in (r"^(yes|no)\b", r"^(not_found)\b", r"^(\d+(?:\.\d+)?\s?%)", r"^₹?\s?([\d,]+)(?:\s*(?:rupees|rs))?$",
+                r"^(\d+\s+(?:hours|days|months|years|km))\b", r"^(\d{1,2}\s+\w+\s+\d{4})\b", r"^(\d{1,2}:\d{2}\s?(?:am|pm|a\.m\.|p\.m\.))"):
+        m = re.match(pat, v, re.I)
+        if m:
+            return m.group(1).lower() if pat.startswith("^(yes") else m.group(1)
+    m = re.match(r"^₹\s?([\d,]+)\b", v)
+    return m.group(1).replace(",", "") if m else v
+
+
 def wording_hint(q, c=None):
     """The governing wording when the question pins it: a policy number, a claim, a start date, or 'today'."""
     start = None
@@ -310,6 +326,11 @@ def document_question(q, user, c=None, chunks=None):
     if not hits:
         return reply("LaneSure's documents do not hold an answer to that.", "not_found", [])
     if not chunks:
+        if c:  # manual 13.2: letters, recordings, field notes and chats on the claim file are read with the record
+            on_file = [ch for ch in docs.CHUNKS if c["claim_no"] in ch.text and ch not in hits
+                       and ch.status not in docs.EXCLUDED and (ch.status != "restricted" or user["role"] == "claims_manager")
+                       and ch.doc_type not in ("approval_emails.csv",)]
+            hits = on_file[:4] + hits
         hits = hits + docs.expand(hits, wording=version, role=user["role"])
     context = "\n\n".join(f"[{i + 1}] {h.cite} (type {h.doc_type}, status {h.status}"
                           + (f", version {h.version}" if h.version else "") + (f", effective {h.effective_from}" if h.effective_from else "")
@@ -326,7 +347,5 @@ def document_question(q, user, c=None, chunks=None):
         top = hits[0]
         return reply(f"From {top.cite}: {top.text[:400]}", None, [h.cite for h in hits[:3]])
     used = [hits[int(i) - 1].cite for i in out.get("sources", []) if str(i).isdigit() and 0 < int(i) <= len(hits)]
-    value = out.get("value")
-    if isinstance(value, str) and value.strip().lower() in ("null", "none", ""):
-        value = None
+    value = short_value(out.get("value"))
     return reply(out.get("answer") or "", value, used or [h.cite for h in hits[:2]])

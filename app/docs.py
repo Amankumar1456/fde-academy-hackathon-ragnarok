@@ -112,11 +112,23 @@ def classify(path, head):
 
 # ---------- readers, one per file type ----------
 
+def issued_passwords():
+    """Passwords are issued by the IT service desk (manual 10.4): the quoted strings in its export's resolutions."""
+    out = []
+    for p in glob.glob(os.path.join(DOCS_DIR, "*IT_Service_Desk*.csv")):
+        out += re.findall(r"[“\"']([^“”\"'\s]{6,40})[”\"']", read_text(p))
+    return out
+
+
 def read_pdf(path):
+    """Text pages of a PDF. A protected file is opened in memory with an issued password; its text is never
+    written to disk, and its chunks stay restricted to Claims Managers (manual 10.3)."""
     from pypdf import PdfReader
     r = PdfReader(path)
-    pages = [(p.extract_text() or "") for p in r.pages]
-    return pages
+    if r.is_encrypted:
+        if not any(r.decrypt(pw) for pw in issued_passwords()):
+            raise PermissionError("protected, no issued password opens it")
+    return [(p.extract_text() or "") for p in r.pages]
 
 
 def clean_lines(text):
@@ -166,6 +178,17 @@ def read_text(path):
 
 
 MEDIA_CACHE = os.path.join(HERE, "media_cache")
+
+
+def normalise_ids(text):
+    """Speech-to-text and OCR run claim and policy numbers together ("CL260003158"); restore the record format."""
+    text = re.sub(r"\bCL[- ]?(\d{2})[- ]?(\d{7})\b", r"CL-\1-\2", text)
+    return re.sub(r"\bLS[- ]?PC[- ]?(\d{2})[- ]?(\d{6})\b", r"LS-PC-\1-\2", text)
+
+
+def redact_secrets(text):
+    """Passwords issued in the IT service desk export must never reach an answer (manual 10.4)."""
+    return re.sub(r"([Pp]assword[^“\"']{0,60}[“\"'])[^“”\"']+([”\"'])", r"\1[redacted]\2", text)
 
 
 def media_text(path):
@@ -255,20 +278,25 @@ def load_file(path):
     name, ext = os.path.basename(path), os.path.splitext(path)[1].lower()
     chunks = []
     if ext == ".pdf":
-        try:
-            pages = read_pdf(path)
-        except Exception as e:
-            pages = None
-            err = f"{type(e).__name__}"
-        text = "\n".join(pages or [])
-        if len(text.strip()) < 40:
-            cached = media_text(path)
-            if cached:
-                text = cached.get("text", "")
-            elif pages is None:
-                meta = classify(path, name)
-                meta["status"] = "restricted" if meta["doc_type"] == "siu" else "unreadable"
-                return [Chunk(name, "whole file", f"{name} could not be read ({err}).", **meta)]
+        cached = media_text(path)  # a vision transcription of the page beats a scan's own OCR layer
+        err = "no text layer"
+        if cached:
+            text = normalise_ids(cached.get("text", ""))
+            pages = [p for p in re.split(r"--- page \d+\n?", text) if p.strip()] or [text]
+        else:
+            try:
+                pages = read_pdf(path)
+            except Exception as e:
+                pages, err = None, type(e).__name__
+            text = "\n".join(pages or [])
+        unreadable = (re.search(r"\[UNREADABLE (?:PAGE|FILE)|\[illegible\]", text or "", re.I)
+                      or len((text or "").strip()) < 40)
+        if unreadable and len(re.sub(r"\[[^\]]*\]", "", text or "").strip()) < 200:
+            meta = classify(path, name)
+            meta["status"] = "restricted" if meta["doc_type"] == "siu" else "unreadable"
+            what = text.strip() if text and text.strip() else f"({err})"
+            return [Chunk(name, "whole file", f"{name} cannot be read: {what[:300]}. The desk records it as unreadable "
+                          "and asks the sender for a fresh copy (Motor Claims Manual 2.8).", **meta)]
         meta = classify(path, "\n".join(clean_lines(text)[:8]))
         lines = clean_lines(text)
         if meta["doc_type"] in ("wording", "addon_wording", "manual", "guideline"):
@@ -313,9 +341,14 @@ def load_file(path):
                 chunks.append(Chunk(name, f"sheet {sheet}", f"{name} sheet {sheet}" + (" (hidden)" if data["hidden"] else "")
                                     + ":\n" + "\n".join(lines), **m2))
     elif ext == ".csv":
-        text = read_text(path)
+        text = redact_secrets(read_text(path))
         meta = classify(path, text[:200])
-        rows = list(csv.reader(io.StringIO(text)))
+        first = text.splitlines()[0] if text else ""
+        dialect = "excel"
+        if first.count(";") > first.count(","):
+            csv.register_dialect("semicolon", delimiter=";")
+            dialect = "semicolon"
+        rows = list(csv.reader(io.StringIO(text), dialect))
         header = rows[0] if rows else []
         for i, r in enumerate(rows[1:], 2):
             chunks.append(Chunk(name, f"row {i}", "; ".join(f"{h}: {v}" for h, v in zip(header, r)), **meta))
@@ -324,7 +357,7 @@ def load_file(path):
         cached = media_text(path)
         if cached and cached.get("text", "").strip():
             loc = cached.get("locator", "transcript" if ext in (".wav", ".mp3", ".m4a") else "image text")
-            for w in window(cached["text"], 1200):
+            for w in window(normalise_ids(cached["text"]), 1200):
                 chunks.append(Chunk(name, loc, w, **meta))
         else:
             meta["status"] = "unreadable"
