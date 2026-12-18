@@ -1,0 +1,18 @@
+# Render's free tier sleeps after about 15 minutes without traffic, and waking takes close to a minute.
+# This pings the health endpoint every 10 minutes until 11:00 AM IST on 19 December 2026 (05:30 UTC), after which
+# the deployment no longer has to answer. GitHub may start scheduled runs late, so warm the URL by hand before a demo.
+name: keep-awake
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping the live service until the judging window ends
+        run: |
+          if [ "$(date -u +%Y%m%d%H%M)" -gt "202612190530" ]; then echo "Judging window over; not pinging."; exit 0; fi
+          curl -sS --max-time 90 -o /dev/null -w "health %{http_code} in %{time_total}s\n" \
+            https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/health || true

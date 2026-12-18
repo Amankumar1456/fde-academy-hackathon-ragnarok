@@ -18,6 +18,7 @@ import time
 from openai import OpenAI
 
 import store
+import telemetry
 from config import MODELS
 
 _clients = {}
@@ -46,6 +47,7 @@ def chat(system, user, max_tokens=500, json_mode=False, live=None):
     fp = fingerprint(live)
     hit = store.CACHE.get(key)
     if hit and hit.get("live_fp", fingerprint(None)) == fp:
+        telemetry.note_llm(hit.get("model"), cache_hit=True)
         return hit["text"]
     prompt = user + (f"\n\nLIVE DATA fetched from the claims database for this turn (current values):\n"
                      f"{json.dumps(live, default=str)}" if live else "")
@@ -55,14 +57,22 @@ def chat(system, user, max_tokens=500, json_mode=False, live=None):
             continue
         text = None
         for attempt in range(3):  # per-minute limits: wait and retry before moving down the chain
+            if telemetry.remaining() < MIN_CALL_S:  # SLA: no new call that could overrun the answer budget
+                return None
             text = _call(base_url, model, api_key, system, prompt, max_tokens, json_mode, attempt)
             if text != "RETRY":
                 break
-            time.sleep(4 * (attempt + 1))
+            wait = 4 * (attempt + 1)
+            if telemetry.remaining() < wait + MIN_CALL_S:
+                break
+            time.sleep(wait)
         if text and text != "RETRY":
             store.CACHE.set(key, {"model": model, "text": text, "live_fields": sorted(live or {}), "live_fp": fp})
             return text
     return None
+
+
+MIN_CALL_S = 8  # do not start a model call with less time than this left in the answer budget
 
 
 def _call(base_url, model, key, system, user, max_tokens, json_mode, attempt):
@@ -73,9 +83,10 @@ def _call(base_url, model, key, system, user, max_tokens, json_mode, attempt):
         if "gpt-oss" in model:  # a reasoning model: keep its thinking short so the answer fits the token budget
             kwargs["reasoning_effort"] = "low"
             max_tokens = max(max_tokens, 1200)
-        out = client.chat.completions.create(
+        out = client.with_options(timeout=max(5.0, min(25.0, telemetry.remaining() - 3))).chat.completions.create(
             model=model, temperature=0, max_tokens=max_tokens,
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}], **kwargs)
+        telemetry.note_llm(model, getattr(out, "usage", None))
         text = out.choices[0].message.content
         return text.strip() if text else None
     except Exception as e:

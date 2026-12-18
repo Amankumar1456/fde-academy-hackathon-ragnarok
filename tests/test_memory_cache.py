@@ -53,3 +53,20 @@ def test_cache_hit_requires_identical_live_values(monkeypatch):
     assert "approved" in calls[-1] and len(calls) == 2
     entry = store.CACHE.get(llm.cache_key("s", "q", False))
     assert entry["live_fields"] == ["claim.status"]
+
+
+def test_audit_record_has_no_personal_data_and_budget_is_respected(monkeypatch):
+    import telemetry
+    r = telemetry.start({"id": "CU-12225", "role": "customer"})
+    out = router.handle("What is the phone number on my claim CL-26-0001847?", A, None)
+    rec = telemetry.finish(r, "What is the phone number on my claim CL-26-0001847?", dict(out), out.pop("_route", "x"))
+    line = str(rec)
+    assert "CL-26-0001847" not in line and "CU-12225" not in line and "phone" not in line
+    assert rec["llm_calls"] == 0 and rec["route"]
+    # budget exhausted: no model call is started at all
+    monkeypatch.delenv("LLM_MOCK", raising=False)
+    monkeypatch.setattr(llm, "MODELS", [("http://x", "fake", "NONE")])
+    monkeypatch.setattr(llm, "_call", lambda *a, **k: (_ for _ in ()).throw(AssertionError("called")))
+    r2 = telemetry.start(A)
+    r2.deadline = r2.start  # no time left
+    assert llm.chat("s", "budget-test", live=None) is None

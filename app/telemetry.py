@@ -1,0 +1,138 @@
+"""Per-request audit trail, cost accounting and latency percentiles.
+
+Every /ask call produces one audit record (JSON line on stdout and in app/audit.log):
+request id, role, route, refused, sources, models used, tokens in/out, cache hits, latency, and whether the time budget
+ran out. No question text, answer text, phone, email or Aadhaar number is logged: the question is stored only as a
+hash and the user id is masked, so the log is safe to share with an auditor.
+
+Cost: the free tiers cost ₹0. To show what the same traffic would cost on paid plans, tokens are priced at list
+rates set in PRICES (USD per million tokens, input/output) and converted at USD_INR. Edit both when rates change.
+"""
+import contextvars
+import hashlib
+import json
+import os
+import statistics
+import threading
+import time
+import uuid
+
+from config import HERE
+
+PRICES = {  # USD per 1M tokens (input, output): paid list prices used only to estimate a paid-tier bill
+    "openai/gpt-oss-20b": (0.10, 0.50),
+    "openai/gpt-oss-120b": (0.15, 0.75),
+    "gemini-3.6-flash": (0.30, 2.50),
+    "gemini-3.5-flash-lite": (0.10, 0.40),
+    "google/gemma-4-31b-it:free": (0.0, 0.0),
+}
+USD_INR = float(os.environ.get("USD_INR", "85"))
+BUDGET_S = float(os.environ.get("ANSWER_BUDGET_S", "45"))  # the contract allows 60 s; keep a safety margin
+
+_current = contextvars.ContextVar("request", default=None)
+_lock = threading.Lock()
+_records = []  # recent records for /metrics (bounded)
+LOG_PATH = os.environ.get("AUDIT_LOG", os.path.join(HERE, "audit.log"))
+
+
+class Request:
+    def __init__(self, user):
+        self.id = uuid.uuid4().hex[:12]
+        self.start = time.time()
+        self.deadline = self.start + BUDGET_S
+        self.role = user.get("role")
+        self.user = mask_id(user.get("id", ""))
+        self.models, self.tokens_in, self.tokens_out, self.cache_hits, self.llm_calls = [], 0, 0, 0, 0
+
+    def remaining(self):
+        return self.deadline - time.time()
+
+
+def mask_id(uid):
+    return (uid[:3] + "…" + uid[-2:]) if len(uid) > 6 else "…"
+
+
+def start(user):
+    r = Request(user)
+    _current.set(r)
+    return r
+
+
+def current():
+    return _current.get()
+
+
+def remaining():
+    r = current()
+    return r.remaining() if r else BUDGET_S
+
+
+def note_llm(model, usage=None, cache_hit=False):
+    r = current()
+    if not r:
+        return
+    if cache_hit:
+        r.cache_hits += 1
+        return
+    r.llm_calls += 1
+    r.models.append(model)
+    if usage is not None:
+        r.tokens_in += getattr(usage, "prompt_tokens", 0) or 0
+        r.tokens_out += getattr(usage, "completion_tokens", 0) or 0
+
+
+def cost_inr(models, tin, tout):
+    if not models:
+        return 0.0
+    pin, pout = PRICES.get(models[-1], (0.15, 0.75))
+    return round((tin * pin + tout * pout) / 1e6 * USD_INR, 4)
+
+
+def finish(r, question, out, route, timed_out=False):
+    rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "request_id": r.id, "role": r.role, "user": r.user,
+           "question_sha": hashlib.sha256(question.encode()).hexdigest()[:12], "route": route,
+           "refused": bool(out.get("refused")), "value_set": out.get("value") is not None,
+           "sources": out.get("sources", [])[:6], "models": r.models, "llm_calls": r.llm_calls, "cache_hits": r.cache_hits,
+           "tokens_in": r.tokens_in, "tokens_out": r.tokens_out, "cost_inr_free_tier": 0.0,
+           "cost_inr_at_paid_rates": cost_inr(r.models, r.tokens_in, r.tokens_out),
+           "latency_ms": int((time.time() - r.start) * 1000), "timed_out": timed_out}
+    line = json.dumps(rec, ensure_ascii=False)
+    print("audit " + line)
+    with _lock:
+        _records.append(rec)
+        del _records[:-2000]
+        try:
+            with open(LOG_PATH, "a", encoding="utf-8") as f:
+                f.write(line + "\n")
+        except OSError:
+            pass
+    return rec
+
+
+def pct(values, p):
+    if not values:
+        return None
+    s = sorted(values)
+    return s[min(len(s) - 1, int(round(p / 100 * (len(s) - 1))))]
+
+
+def metrics():
+    with _lock:
+        recs = list(_records)
+    out = {"requests": len(recs), "routes": {}}
+    for route in sorted({r["route"] for r in recs}):
+        rs = [r for r in recs if r["route"] == route]
+        lat = [r["latency_ms"] for r in rs]
+        out["routes"][route] = {"count": len(rs), "p50_ms": pct(lat, 50), "p95_ms": pct(lat, 95),
+                                "llm_calls": sum(r["llm_calls"] for r in rs), "cache_hits": sum(r["cache_hits"] for r in rs),
+                                "refused": sum(r["refused"] for r in rs)}
+    lat = [r["latency_ms"] for r in recs]
+    out["overall"] = {"p50_ms": pct(lat, 50), "p95_ms": pct(lat, 95),
+                      "answered_without_a_model": sum(1 for r in recs if r["llm_calls"] == 0),
+                      "timed_out": sum(r["timed_out"] for r in recs),
+                      "tokens_in": sum(r["tokens_in"] for r in recs), "tokens_out": sum(r["tokens_out"] for r in recs),
+                      "cost_inr_free_tier": 0.0,
+                      "cost_inr_at_paid_rates": round(sum(r["cost_inr_at_paid_rates"] for r in recs), 4),
+                      "mean_cost_inr_per_question_at_paid_rates":
+                          round(statistics.mean(r["cost_inr_at_paid_rates"] for r in recs), 5) if recs else None}
+    return out

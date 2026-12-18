@@ -47,6 +47,7 @@ def handle(question, user, conversation_id=None):
     except Exception as e:  # memory must never cost an answer
         print(f"memory: {type(e).__name__}: {e}")
     out.pop("_claim", None)
+    out["_route"] = kind
     return out
 
 
@@ -384,9 +385,10 @@ def document_question(q, user, c=None, chunks=None):
     live = {f"claim.{k}": c[k] for k in LIVE_CLAIM_FIELDS} if c else None
     user_msg = f"QUESTION from a {user['role']}: {q}\n" + ("\n".join(facts) + "\n" if facts else "") + f"\nSOURCES:\n{context}"
     out = llm.chat_json(SYSTEM, user_msg, max_tokens=500, live=live)
-    if not out:
+    if not out:  # no model answered within the budget: say so, show the best clause, and do not guess a value
         top = hits[0]
-        return reply(f"From {top.cite}: {top.text[:400]}", None, [h.cite for h in hits[:3]])
+        return reply(f"I couldn't confirm this within the time available. The most relevant text I found is {top.cite}: "
+                     f"{top.text[:350]}", None, [h.cite for h in hits[:3]])
     used = [hits[int(i) - 1].cite for i in out.get("sources", []) if str(i).isdigit() and 0 < int(i) <= len(hits)]
     value = short_value(out.get("value"))
     return reply(out.get("answer") or "", value, used or [h.cite for h in hits[:2]])

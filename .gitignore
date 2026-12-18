@@ -16,3 +16,4 @@ answers.jsonl
 # Model answer cache (local test runs)
 app/llm_cache/
 app/memory.db
+app/audit.log

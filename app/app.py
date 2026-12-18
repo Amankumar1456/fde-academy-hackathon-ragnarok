@@ -10,11 +10,16 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from fastapi import FastAPI  # noqa: E402
+import contextvars  # noqa: E402
+from concurrent.futures import ThreadPoolExecutor  # noqa: E402
+from concurrent.futures import TimeoutError as FuturesTimeout  # noqa: E402
+
+from fastapi import FastAPI, Response  # noqa: E402
 from fastapi.responses import HTMLResponse  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
 import router  # noqa: E402
+import telemetry  # noqa: E402
 from guards import mask_text  # noqa: E402
 
 app = FastAPI(title="LaneSure claims desk assistant")
@@ -31,19 +36,41 @@ class Ask(BaseModel):
     conversation_id: str | None = None
 
 
+POOL = ThreadPoolExecutor(max_workers=8)
+HARD_LIMIT_S = telemetry.BUDGET_S + 8  # the contract allows 60 s per answer; never get close to it
+
+
 @app.post("/ask")
-def ask(req: Ask):
+def ask(req: Ask, response: Response):
     user = {"id": req.user.id.strip(), "role": req.user.role.strip().lower()}
+    rec = telemetry.start(user)
+    timed_out = False
     try:
-        out = router.handle(req.question, user, req.conversation_id)
+        ctx = contextvars.copy_context()  # carries the request's budget and counters into the worker thread
+        out = POOL.submit(ctx.run, router.handle, req.question, user, req.conversation_id).result(timeout=HARD_LIMIT_S)
+    except FuturesTimeout:
+        timed_out = True
+        out = {"answer": "I couldn't confirm this within the time limit, so I won't guess. Please ask again, or ask the desk.",
+               "value": None, "sources": [], "refused": False, "_route": "timeout"}
     except Exception as e:  # never return a 500 to the desk; say what failed instead
-        print(f"error: {type(e).__name__}: {e}")
+        print(f"error {rec.id}: {type(e).__name__}: {e}")
         out = {"answer": "Sorry, I could not work that out. Please try again or ask the desk.", "value": None,
-               "sources": [], "refused": False}
+               "sources": [], "refused": False, "_route": "error"}
+    route = out.pop("_route", "unknown")
     out["answer"] = mask_text(out.get("answer", ""), user["role"])
     if isinstance(out.get("value"), str):
         out["value"] = mask_text(out["value"], user["role"])
+    audit = telemetry.finish(rec, req.question, out, route, timed_out)
+    response.headers["X-Request-Id"] = rec.id  # the body keeps the contract in hackathon/API.md exactly
+    response.headers["X-Route"] = route
+    response.headers["X-Latency-Ms"] = str(audit["latency_ms"])
     return out
+
+
+@app.get("/metrics")
+def metrics():
+    """Latency p50/p95 per route, model calls, cache hits, tokens and cost since the service started."""
+    return telemetry.metrics()
 
 
 @app.get("/health")
