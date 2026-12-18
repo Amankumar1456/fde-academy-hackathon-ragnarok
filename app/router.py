@@ -293,8 +293,10 @@ def wording_hint(q, c=None):
             pol = db.policy(p.group(0).upper())
             start = pol["start_date"] if pol else None
         if not start:
-            m = re.search(r"start\w*\s+(?:on\s+)?(\d{1,2}\s+\w+\s+\d{4})", q, re.I)
-            start = docs.iso(m.group(1)) if m else None
+            m = re.search(r"(?:start|began|begin|commenc|incept|issued|took effect)\w*\s+(?:on\s+|in\s+|from\s+)?"
+                          r"(\d{1,2}\s+\w+\s+\d{4}|\w+\s+\d{4})", q, re.I)
+            if m:
+                start = docs.iso(m.group(1)) or docs.iso("1 " + m.group(1))  # "July 2026" -> 1 July 2026
         if not start:
             start = TODAY  # no policy or date named: answer from the wording in force for a policy starting today
     gw = docs.governing_wording(start) if start else None

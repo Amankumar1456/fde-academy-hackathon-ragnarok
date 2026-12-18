@@ -31,6 +31,20 @@
     "night": ["night-time", "physical", "survey"],
     "complaint": ["grievance"],
     "hospitalisation": ["health"],
-    "deductible": ["compulsory", "deductible", "schedule"]
+    "deductible": ["compulsory", "deductible", "schedule"],
+    "discount": ["ncb", "bonus"],
+    "no claim discount": ["ncb", "bonus", "nil", "lost"],
+    "renewal": ["ncb", "renewal"],
+    "fraud investigation": ["siu", "special", "investigation"],
+    "investigation unit": ["siu"],
+    "buy": ["bought"],
+    "purchase": ["bought"],
+    "vehicle age": ["old", "years"],
+    "how old": ["old", "years"],
+    "tell": ["intimate"],
+    "inform": ["intimate"],
+    "notify": ["intimate"],
+    "deadline": ["within", "intimate"],
+    "how soon": ["within", "intimate"]
   }
 }
