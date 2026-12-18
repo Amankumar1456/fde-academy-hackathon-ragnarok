@@ -9,6 +9,7 @@ import docs
 import garages
 import llm
 import store
+import telemetry
 from config import TODAY
 from guards import ROLES, can_see_claim, mask_tail, refusal_reason, split_injection
 
@@ -204,6 +205,8 @@ def payable_answer(c, user):
         return reply(f"Claim {c['claim_no']} was rejected" + (f" ({c['rejection_reason']})" if c.get("rejection_reason") else "")
                      + ", so nothing is payable.", 0, ["database: claims"])
     r = calc.payable(c["claim_no"])
+    telemetry.plan_docs(rules="clause C8 with Schedule A/B, C7, C4A and add-on N3 parsed from the governing wording",
+                        arithmetic="python")
     if not r or r.get("amount") is None:
         return reply("There is not enough assessed information on this claim to work out a payable amount yet.", None,
                      ["database: claims, claim_items"])
@@ -224,6 +227,8 @@ def approver_answer(c):
                      "goes to the Head of Claims (SOP section 5, manual 8.3).", "Head of Claims",
                      ["04_Claims_Desk_SOP.docx, section 5", "16_Motor_Claims_Manual_2026.pdf, section 8.3", "database: claims"])
     who, why, sources = calc.approver(c["claim_no"], amount)
+    telemetry.plan_docs(rules="SOP section 5 limits, varied by circulars for the claim's region and class (manual 8.1)",
+                        deciding=sources[0], arithmetic="python")
     if not who:
         return reply("The payable amount is not known yet, so I can't say who approves it.", None, sources)
     basis = "approved payable amount on record" if c["payable_amount"] is not None else "assessed payable amount"
@@ -374,6 +379,8 @@ def document_question(q, user, c=None, chunks=None):
                        and ch.doc_type not in ("approval_emails.csv",)]
             hits = on_file[:4] + hits
         hits = hits + docs.expand(hits, wording=version, role=user["role"])
+    telemetry.plan_docs(retrieval="bm25+glossary+metadata+xref" if not chunks else "restricted-file", wording=version,
+                        chunks=len(hits), top=[h.cite for h in hits[:3]])
     context = "\n\n".join(f"[{i + 1}] {h.cite} (type {h.doc_type}, status {h.status}"
                           + (f", version {h.version}" if h.version else "") + (f", effective {h.effective_from}" if h.effective_from else "")
                           + (f", region {h.region}" if h.region else "") + f")\n"

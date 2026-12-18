@@ -81,3 +81,20 @@ def distinct(column, table):
 CITIES = sorted(distinct("loss_city", "claims"), key=len, reverse=True)
 STATUSES = distinct("status", "claims")
 CAUSES = distinct("cause", "claims")
+
+
+def _traced(fn):
+    """Record each read-only query a request runs in its query plan (telemetry.plan_live)."""
+    import functools
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        import telemetry
+        telemetry.plan_live(f"sql:{fn.__name__}")
+        return fn(*args, **kwargs)
+    return wrapper
+
+
+for _name in ("claim", "policy", "customer", "staff", "garage", "items", "surveys", "payments", "claims_of_customer",
+              "policy_year_claims", "one"):
+    globals()[_name] = _traced(globals()[_name])

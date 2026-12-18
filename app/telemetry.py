@@ -43,9 +43,23 @@ class Request:
         self.role = user.get("role")
         self.user = mask_id(user.get("id", ""))
         self.models, self.tokens_in, self.tokens_out, self.cache_hits, self.llm_calls = [], 0, 0, 0, 0
+        self.plan = {"live": [], "documents": None}  # the query split: live-data tools and the document part
 
     def remaining(self):
         return self.deadline - time.time()
+
+
+def plan_live(tool):
+    """Record one live-data step (a parameterised read-only query, run after the role check)."""
+    r = current()
+    if r and tool not in r.plan["live"]:
+        r.plan["live"].append(tool)
+
+
+def plan_docs(**info):
+    r = current()
+    if r:
+        r.plan["documents"] = {**(r.plan["documents"] or {}), **info}
 
 
 def mask_id(uid):
@@ -92,7 +106,7 @@ def finish(r, question, out, route, timed_out=False):
     rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "request_id": r.id, "role": r.role, "user": r.user,
            "question_sha": hashlib.sha256(question.encode()).hexdigest()[:12], "route": route,
            "refused": bool(out.get("refused")), "value_set": out.get("value") is not None,
-           "sources": out.get("sources", [])[:6], "models": r.models, "llm_calls": r.llm_calls, "cache_hits": r.cache_hits,
+           "plan": r.plan, "sources": out.get("sources", [])[:6], "models": r.models, "llm_calls": r.llm_calls, "cache_hits": r.cache_hits,
            "tokens_in": r.tokens_in, "tokens_out": r.tokens_out, "cost_inr_free_tier": 0.0,
            "cost_inr_at_paid_rates": cost_inr(r.models, r.tokens_in, r.tokens_out),
            "latency_ms": int((time.time() - r.start) * 1000), "timed_out": timed_out}

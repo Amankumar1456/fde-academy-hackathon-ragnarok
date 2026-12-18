@@ -406,6 +406,65 @@ CHUNKS = load_all()
 _INDEX = BM25Okapi([tokens(f"{c.title} {c.locator} {c.text}", expand=False) for c in CHUNKS]) if CHUNKS else None
 EXCLUDED = {"draft", "archived", "other_insurer", "superseded", "proposed", "withdrawn"}
 
+# ---------- optional dense retrieval (EMBED=on): BGE-small through fastembed (ONNX, no torch) ----------
+EMBED_MODEL = os.environ.get("EMBED_MODEL", "BAAI/bge-small-en-v1.5")
+EMB_DIR = os.path.join(HERE, "emb_cache")
+DENSE_EXTRA = int(os.environ.get("DENSE_EXTRA", "1"))  # chunks the dense ranking may add after the BM25 top k
+_emb = {"model": None, "matrix": None}
+
+
+def _chunk_text(c):
+    return f"{c.title} {c.locator} {c.text}"[:1500]
+
+
+def embeddings_on():
+    return os.environ.get("EMBED", "on").lower() not in ("0", "off", "false", "no")
+
+
+def _load_embeddings():
+    """Chunk vectors are computed once (python app/docs.py --embed) and cached by text hash in app/emb_cache/,
+    so startup only embeds chunks it has not seen. Returns None when fastembed is not installed."""
+    if _emb["matrix"] is not None or not embeddings_on():
+        return _emb["matrix"]
+    if _emb.get("failed"):
+        return None
+    try:
+        import hashlib
+        import numpy as np
+        from fastembed import TextEmbedding
+        model = _emb["model"] = _emb["model"] or TextEmbedding(EMBED_MODEL, cache_dir=os.environ.get("EMBED_CACHE_DIR"))
+    except Exception as e:  # no package, no model, no network: keyword retrieval carries on alone
+        print(f"embeddings off: {type(e).__name__}: {str(e)[:120]}")
+        _emb["failed"] = True
+        return None
+    path = os.path.join(EMB_DIR, EMBED_MODEL.replace("/", "_") + ".npz")
+    cache = {}
+    if os.path.exists(path):
+        z = np.load(path)
+        cache = dict(zip(z["keys"].tolist(), z["vecs"]))
+    keys = [hashlib.sha256(_chunk_text(c).encode()).hexdigest()[:16] for c in CHUNKS]
+    missing = [i for i, k in enumerate(keys) if k not in cache]
+    if missing:
+        for i, v in zip(missing, model.embed([_chunk_text(CHUNKS[i]) for i in missing], batch_size=32)):
+            cache[keys[i]] = v
+        try:
+            os.makedirs(EMB_DIR, exist_ok=True)
+            np.savez_compressed(path, keys=np.array(keys), vecs=np.array([cache[k] for k in keys], dtype=np.float32))
+        except OSError:
+            pass
+    m = np.array([cache[k] for k in keys], dtype=np.float32)
+    _emb["matrix"] = m / (np.linalg.norm(m, axis=1, keepdims=True) + 1e-9)
+    return _emb["matrix"]
+
+
+def dense_scores(query):
+    m = _load_embeddings()
+    if m is None:
+        return None
+    import numpy as np
+    q = np.array(list(_emb["model"].query_embed([query]))[0], dtype=np.float32)
+    return m @ (q / (np.linalg.norm(q) + 1e-9))
+
 
 def search(query, k=8, role="claims_executive", include=(), wording=None, extra_terms=""):
     """BM25 over clause chunks, then metadata rules: drop excluded statuses, keep restricted SIU text for managers
@@ -413,14 +472,15 @@ def search(query, k=8, role="claims_executive", include=(), wording=None, extra_
     if not _INDEX:
         return []
     scores = _INDEX.get_scores(tokens(query + " " + extra_terms))
+    def allowed(c):
+        if c.status in EXCLUDED and c.status not in include and c.doc_type not in include:
+            return False
+        return not (c.status == "restricted" and role != "claims_manager")
+
     ranked = []
     for i, c in enumerate(CHUNKS):
         s = scores[i]
-        if s <= 0:
-            continue
-        if c.status in EXCLUDED and c.status not in include and c.doc_type not in include:
-            continue
-        if c.status == "restricted" and role != "claims_manager":
+        if s <= 0 or not allowed(c):
             continue
         if c.doc_type == "wording" and wording:
             s *= 1.6 if c.version == wording else 0.35
@@ -428,7 +488,23 @@ def search(query, k=8, role="claims_executive", include=(), wording=None, extra_
             s *= 0.8  # these simplify or report; the wording and manual decide (manual 2.1, 2.9)
         ranked.append((s, i))
     ranked.sort(reverse=True)
-    return [CHUNKS[i] for _, i in ranked[:k]]
+    out = [CHUNKS[i] for _, i in ranked[:k]]
+    # Dense rescue: the keyword ranking above is kept as it is; embeddings may only ADD up to DENSE_EXTRA chunks it
+    # missed (a paraphrase with no shared words), under the same metadata rules. They never displace a BM25 hit.
+    dense = dense_scores(query) if embeddings_on() and DENSE_EXTRA else None
+    if dense is not None:
+        taken = {id(c) for c in out}
+        for i in sorted(range(len(CHUNKS)), key=lambda i: -dense[i]):
+            c = CHUNKS[i]
+            if len(out) >= k + DENSE_EXTRA:
+                break
+            if id(c) in taken or not allowed(c) or c.doc_type in ("bulletin", "faq", "brochure"):
+                continue
+            if c.doc_type == "wording" and wording and c.version != wording:
+                continue
+            out.append(c)
+            taken.add(id(c))
+    return out
 
 
 XREF = re.compile(r"\b(Schedule [A-C]|Annexure [A-E]|(?:clause|clauses) ([A-Z]\d{1,2}[A-Z]?)|(?:section|sections|definition) (\d{1,2}\.\d{1,2})|"

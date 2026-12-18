@@ -5,3 +5,6 @@ venv
 .venv
 screenshots
 hackathon
+app/llm_cache
+app/memory.db
+app/audit.log

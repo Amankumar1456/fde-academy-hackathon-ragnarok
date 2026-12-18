@@ -37,6 +37,15 @@ class Ask(BaseModel):
 
 
 POOL = ThreadPoolExecutor(max_workers=8)
+
+
+@app.on_event("startup")
+def warm_up():
+    """Load the embedding model and chunk vectors in the background, so the first question does not pay for it."""
+    import threading
+
+    import docs
+    threading.Thread(target=docs._load_embeddings, daemon=True).start()
 HARD_LIMIT_S = telemetry.BUDGET_S + 8  # the contract allows 60 s per answer; never get close to it
 
 
