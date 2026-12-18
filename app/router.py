@@ -269,8 +269,11 @@ Rules of precedence (Motor Claims Manual section 2): the governing policy wordin
 brochure and bulletins; a later circular beats an earlier one it replaces or withdraws; tracked changes, drafts,
 proposed or withdrawn endorsements, archive copies and other insurers' documents have no effect; a regional memo
 applies only in its region; an endorsement in the manual's Annexure C takes effect only when Approved and from its
-effective date. If the manual or a bulletin adds a limit that the governing wording or add-on wording does not
-contain, the wording prevails and there is no such limit. A defined term (manual section 1) means exactly its
+effective date. Desk operations (photo-assessment limits, survey rules, towing limits, approval authority,
+intimation relief) are set by the manual and SOP as varied by circulars in force: read the whole chain of circulars
+and the endorsements, and the latest one in force wins. Only where the manual or a bulletin adds a cap or condition
+to cover that the wording or add-on wording itself grants without one does the wording prevail, so there is no such
+cap. A defined term (manual section 1) means exactly its
 definition. If the sources do not contain the rule asked about, or the only document that would hold the answer
 cannot be read, say so and set value to "not_found". Never guess. Today is 18 December 2026.
 For a yes/no question, the answer's first word is Yes or No.
@@ -308,9 +311,10 @@ def document_question(q, user, c=None, chunks=None):
         hits = hits + docs.expand(hits, wording=version, role=user["role"])
     context = "\n\n".join(f"[{i + 1}] {h.cite} (type {h.doc_type}, status {h.status}"
                           + (f", version {h.version}" if h.version else "") + (f", effective {h.effective_from}" if h.effective_from else "")
-                          + (f", region {h.region}" if h.region else "") + f")\n{h.text[:1000]}" for i, h in enumerate(hits))
+                          + (f", region {h.region}" if h.region else "") + f")\n"
+                          + h.text[:2200 if h.locator.startswith(("Annexure", "Schedule")) else 1000] for i, h in enumerate(hits))
     facts = []
-    if gw:
+    if gw and start != TODAY or (gw and c):
         facts.append(f"The governing wording for this question is {gw[0]} ({gw[1]}), because the policy starts on {start} (clause A2).")
     if c:
         facts.append(f"Claim record: {json.dumps({k: c[k] for k in ('claim_no', 'loss_date', 'intimation_date', 'cause', 'loss_city', 'status', 'estimate_amount', 'start_date', 'addons')})}")
