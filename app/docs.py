@@ -192,14 +192,15 @@ def chunk_structured(lines, meta, file):
 
     def flush():
         if cur and "".join(cur).strip():
-            body = " ".join(cur)
+            body = re.sub(r"\bE-\s+(\d)", r"E-\1", " ".join(cur))  # endorsement numbers wrap in the PDF table ("E-\n07")
             chunks.append(Chunk(file, cur_loc, (context + ": " if context else "") + body, **meta))
 
     for line in lines:
         s = line.strip()
         h = HEADING.match(s)
-        c = CLAUSE.match(s) if meta["doc_type"] != "manual" else None
-        sec = SECTION.match(s) if meta["doc_type"] == "manual" else None
+        in_annex = cur_loc.startswith(("Annexure", "Schedule"))  # table rows can start with "4.9" or "C4": not new clauses
+        c = CLAUSE.match(s) if meta["doc_type"] != "manual" and not in_annex else None
+        sec = SECTION.match(s) if meta["doc_type"] == "manual" and not in_annex else None
         if h and (s.startswith(("Schedule", "Annexure")) or not (c or sec)):
             flush()
             label = s.split(":")[0].strip()
