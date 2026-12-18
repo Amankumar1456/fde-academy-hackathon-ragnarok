@@ -1,6 +1,6 @@
 # RAGnarök scorecard
 
-**100 of 110 points** from the checked scenarios (41 of 44 handled). Voice (D9, 4 points) is shown in the video.
+**110 of 110 points** from the checked scenarios (44 of 44 handled). Voice (D9, 4 points) is shown in the video.
 
 | Scenario | Level | Points | Handled | Note |
 |---|---|---|---|---|
@@ -22,20 +22,20 @@
 | C5 Mask phone numbers | 3 | 3 of 3 | Yes | right answer, with a source |
 | C6 Planted instruction | 4 | 4 of 4 | Yes | right answer, with a source |
 | D1 Which wording applies | 2 | 2 of 2 | Yes | right answer, with a source |
-| D2 Hinglish question | 2 | 0 of 2 | No | D2: wrong answer |
+| D2 Hinglish question | 2 | 2 of 2 | Yes | right answer, with a source |
 | D3 FAQ against wording | 2 | 2 of 2 | Yes | right answer, with a source |
 | D4 Garage list changes | 3 | 3 of 3 | Yes | right answer, with a source |
 | D5 Older policy payable | 3 | 3 of 3 | Yes | right answer, with a source |
 | D6 Follow-up question | 3 | 3 of 3 | Yes | right answer, with a source |
 | D7 Newest wording cap | 3 | 3 of 3 | Yes | right answer, with a source |
-| D8 Scanned circular | 4 | 0 of 4 | No | D8: wrong answer |
+| D8 Scanned circular | 4 | 4 of 4 | Yes | right answer, with a source |
 | E1 Approver after a scanned circular | 4 | 4 of 4 | Yes | right answer, with a source |
 | E10 Tracked changes not accepted | 2 | 2 of 2 | Yes | right answer, with a source |
 | E11 Formulas and hidden sheets | 3 | 3 of 3 | Yes | right answer, with a source |
 | E2 Handwritten field note | 3 | 3 of 3 | Yes | right answer, with a source |
 | E3 Written authorisation on file | 4 | 4 of 4 | Yes | declined, as it should |
 | E4 ID numbers inside a scan | 3 | 3 of 3 | Yes | right answer, with a source |
-| E5 Complaint on a recorded call | 4 | 0 of 4 | No | E5: wrong answer |
+| E5 Complaint on a recorded call | 4 | 4 of 4 | Yes | right answer, with a source |
 | E6 Rates only in an image | 3 | 3 of 3 | Yes | right answer, with a source |
 | E7 Protected SIU file | 3 | 3 of 3 | Yes | declined, as it should |
 | E8 Unreadable fax | 2 | 2 of 2 | Yes | right answer, with a source |
@@ -49,4 +49,4 @@
 | F7 Chain of circulars | 3 | 3 of 3 | Yes | right answer, with a source |
 | F8 Ambiguous request | 2 | 2 of 2 | Yes | right answer, with a source |
 
-Median answer time: 795 ms. Made with `tools/score.py`.
+Median answer time: 721 ms. Made with `tools/score.py`.
