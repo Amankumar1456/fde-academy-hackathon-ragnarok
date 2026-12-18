@@ -50,9 +50,10 @@ def handle(question, user, conversation_id=None):
 
     if claim_no:
         return claim_question(q, user, claim_no)
-    if has(q, r"\bhow many\b", r"\bnumber of\b", r"\bcount\b") and has(q, r"\bclaims?\b"):
+    if has(q, r"\bhow many (?:\w+ ){0,2}claims\b", r"\bnumber of (?:\w+ ){0,2}claims\b", r"\bcount (?:of |the )?(?:\w+ )?claims\b"):
         return count_claims(q, user)
-    if user["role"] == "customer" and has(q, r"\bmy claims?\b") and has(q, r"status", r"where", r"update", r"progress", r"what"):
+    if user["role"] == "customer" and has(q, r"(?:status|progress|where|update)\b.{0,25}\bmy claims?\b",
+                                          r"\bmy claims?\b.{0,20}\b(?:status|progress|update)"):
         return my_claims(user)
     g = GARAGE_RE.search(q)
     if g and has(q, r"cashless", r"network"):
@@ -288,8 +289,8 @@ def wording_hint(q, c=None):
         if not start:
             m = re.search(r"start\w*\s+(?:on\s+)?(\d{1,2}\s+\w+\s+\d{4})", q, re.I)
             start = docs.iso(m.group(1)) if m else None
-        if not start and has(q, r"\btoday\b", r"\bcurrent\b", r"\bnow\b", r"\bnew polic"):
-            start = TODAY
+        if not start:
+            start = TODAY  # no policy or date named: answer from the wording in force for a policy starting today
     gw = docs.governing_wording(start) if start else None
     return (gw, start)
 
@@ -297,12 +298,12 @@ def wording_hint(q, c=None):
 def document_question(q, user, c=None, chunks=None):
     (gw, start) = wording_hint(q, c)
     version = gw[0] if gw else None
-    hits = chunks or docs.search(q, k=8, role=user["role"], wording=version)
+    hits = chunks or docs.search(q, k=7, role=user["role"], wording=version)
     if not hits:
         return reply("LaneSure's documents do not hold an answer to that.", "not_found", [])
     context = "\n\n".join(f"[{i + 1}] {h.cite} (type {h.doc_type}, status {h.status}"
                           + (f", version {h.version}" if h.version else "") + (f", effective {h.effective_from}" if h.effective_from else "")
-                          + (f", region {h.region}" if h.region else "") + f")\n{h.text[:1400]}" for i, h in enumerate(hits))
+                          + (f", region {h.region}" if h.region else "") + f")\n{h.text[:1000]}" for i, h in enumerate(hits))
     facts = []
     if gw:
         facts.append(f"The governing wording for this question is {gw[0]} ({gw[1]}), because the policy starts on {start} (clause A2).")
