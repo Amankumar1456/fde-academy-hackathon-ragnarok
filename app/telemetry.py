@@ -211,8 +211,8 @@ def review_items(limit=50):
         return list(reversed(_review[-limit:]))
 
 
-RATE_PER_USER = int(os.environ.get("RATE_PER_USER_PER_MIN", "60"))
-RATE_GLOBAL = int(os.environ.get("RATE_GLOBAL_PER_MIN", "600"))
+RATE_PER_USER = int(os.environ.get("RATE_PER_USER_PER_MIN", "300"))
+RATE_GLOBAL = int(os.environ.get("RATE_GLOBAL_PER_MIN", "1200"))
 _hits = {}
 
 

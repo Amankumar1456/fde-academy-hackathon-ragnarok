@@ -1,0 +1,39 @@
+# Runs on every push and pull request: the unit tests, the kit scorer's self-test, and the model-off scenario run.
+# No keys are used: the model is switched off (LLM_MOCK=1) and embeddings are off, so CI costs no API quota.
+name: tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      LLM_MOCK: "1"
+      EMBED: "off"
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: app/requirements.txt
+      - name: Install
+        run: pip install -r app/requirements.txt pytest
+      - name: Unit tests (memory isolation, volatile cache, audit masking, time budget, rate limit, review queue)
+        run: python -m pytest tests -q
+      - name: Scorer self-test
+        run: python tools/score.py --selftest
+      - name: Model-off scenario run (must not fall below the committed baseline)
+        run: |
+          python app/app.py > server.log 2>&1 &
+          for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:8000/health && break; sleep 2; done
+          python tools/runner.py --url http://127.0.0.1:8000/ask --questions scenarios/questions.jsonl --out answers_ci.jsonl
+          python tools/score.py --answers answers_ci.jsonl | tee score.txt
+          points=$(grep -o 'Points: [0-9]*' score.txt | grep -o '[0-9]*')
+          echo "model-off points: $points (baseline 70)"
+          test "$points" -ge 70
+      - name: Retrieval evaluation (recall, no model)
+        run: python eval/retrieval_eval.py && python eval/retrieval_eval.py retrieval_holdout
