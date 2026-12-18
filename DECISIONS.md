@@ -61,11 +61,15 @@ Every number here comes from a file in this repository: `eval/SCORECARD_no_model
 - **Trade-off:** a changed file needs a fresh extraction; a file whose hash is not cached is reported as not read.
 - **Revisit when:** files change often enough that extraction has to run on upload.
 
-## Decision 5: which free model answers first (pending)
+## Decision 5: gpt-oss-120b answers first, gpt-oss-20b is the fallback
 
-- **Context:** gpt-oss-20b answers fast but got F1, F2 and E9b wrong in local runs; gpt-oss-120b answered them
-  correctly earlier. Groq's free tier caps each model separately.
-- **Options:** (a) 20b first, 120b as fallback; (b) 120b first, 20b as fallback.
-- **Chosen because:** [to be filled once decided and measured on the live scorecard]
-- **Trade-off:** [latency per answer against points]
-- **Revisit when:** the free caps or the models change.
+- **Context:** with 20b first, F1 (towing through endorsement E-07), F2 and E9b failed in local runs. Groq's free
+  tier caps each model separately, so the order also decides which daily cap is spent first.
+- **Options:** (a) 20b first, 120b as fallback; (b) 120b first, 20b, then Gemini and OpenRouter.
+- **Chosen because:** with (b), F1, F2 and E9 all pass on the live run, and the live score is **100 of 110**
+  (`SCORECARD.md`). E9b's fix was partly retrieval: withdrawn circulars now drop out (circular chain resolver).
+- **Trade-off:** model answers are slow on the free tier: p95 27.5 s on the routes that call a model, against
+  under 0.5 s for routes that never do (`eval/live_metrics.json`). Two live misses (D2, E5) were answer-time-budget
+  fallbacks, not wrong answers.
+- **Revisit when:** the time-budget fallbacks grow; then move the remaining date arithmetic (D8, E5) into Python
+  so those answers need no model at all.

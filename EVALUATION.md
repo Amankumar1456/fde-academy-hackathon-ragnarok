@@ -4,8 +4,19 @@ Every number below comes from a file in this repository, named next to it.
 
 ## Scorecard
 
-[Live run against the deployed URL: points by level from `SCORECARD.md`, the scenarios that still fail and why.
-Filled in after the final deploy.]
+Live run against https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/ask on commit d63d4da, made with the
+kit's `tools/runner.py` and `tools/score.py` (`SCORECARD.md`): **100 of 110 checked points**, 41 of 44 scenarios.
+Level 1: 7 of 7. Level 2: 26 of 28. Level 3: 51 of 51. Level 4: 16 of 24. Voice (D9, 4 points) is shown in the video.
+
+Scenarios that still fail, and why (the run's answers are saved in `eval/answers_live.jsonl`):
+
+| Scenario | Level | What happened | Cause |
+|---|---|---|---|
+| D2 Hinglish question | 2 | Hit the answer-time budget and returned the honest fallback ("couldn't confirm within the time available"), 43.5 s | Model call slow or rate-limited on the free tier; the retrieved context did hold clause N2 |
+| D8 Scanned circular | 4 | Answered "no": treated the claim as late under both clause F1 and the 30-day relief in circular LS/CL/2026/41 | Model reasoning over dates; the circular was in context. The date check should move into Python like the payable engine |
+| E5 Complaint on a recorded call | 4 | Hit the time budget and returned the fallback, 27.5 s; manual 11.2 and the recording's transcript were both in context | Same as D2: model latency on the free tier. The due date is call date plus the grievance policy's period, which Python could compute |
+
+F2 (Engine Protect cap), a known miss in local runs, passed on this run; treat it as unstable.
 
 Without any model (`LLM_MOCK=1`), the assistant handles 25 of 44 checked scenarios, **62 of 110 points**: Level 1
 6 of 7, Level 2 10 of 28, Level 3 30 of 51, Level 4 16 of 24 (`eval/SCORECARD_no_model.md`). Those points come from
@@ -77,9 +88,25 @@ first, so answers depend on the model reading the whole context. A reranker is t
 
 | What you changed | Points before | Points after | Kept? |
 |---|---|---|---|
-| Model on, against model off (same code) | 62 of 110 (`eval/SCORECARD_no_model.md`) | [live, from `SCORECARD.md`] | Yes |
+| Model on, against model off (same code) | 62 of 110 (`eval/SCORECARD_no_model.md`) | 100 of 110 (`SCORECARD.md`) | Yes |
 
 ## Anything else you measured
 
-[Answer time p50 and p95 per route, model calls, cache hits and cost per answer from `GET /metrics` on the live
-service after the scorecard run. Filled in after the final deploy.]
+From `GET /metrics` on the live service right after the scorecard run (`eval/live_metrics.json`). The counters cover
+**35 of the 53 requests**: they live in memory and reset when the service restarts, so the free host restarted at
+least once during the run. Treat these as a sample.
+
+| Route | Requests | p50 | p95 | Model calls | Cache hits |
+|---|---|---|---|---|---|
+| Claim questions (database, payable engine, claim-file evidence) | 17 | 563 ms | 27.4 s | 4 | 4 |
+| Document questions (retrieval + model) | 12 | 2.4 s | 28.0 s | 5 | 6 |
+| Garage status and labour rates | 5 | 444 ms | 492 ms | 0 | 0 |
+| Customer's own claims list | 1 | 180 ms | 180 ms | 0 | 0 |
+| **All** | 35 | 563 ms | 27.5 s | 9 | 10 |
+
+- 26 of the 35 answers needed no model call at all.
+- Tokens: 13,618 in, 796 out. Cost on the free tier: ₹0. At paid list prices: ₹0.14 for the 35 requests,
+  about ₹0.004 per question.
+- The slow tail is the model on the free tier: every request over a few seconds is a model call. The two time-budget
+  failures (D2, E5) sit in that tail.
+- Total wall time for the 53 scenario questions: 422 s, from the runner's output.
