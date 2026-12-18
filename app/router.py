@@ -320,7 +320,9 @@ effective date. Desk operations (photo-assessment limits, survey rules, towing l
 intimation relief) are set by the manual and SOP as varied by circulars in force: read the whole chain of circulars
 and the endorsements, and the latest one in force wins. Only where the manual or a bulletin adds a cap or condition
 to cover that the wording or add-on wording itself grants without one does the wording prevail, so there is no such
-cap. A defined term (manual section 1) means exactly its
+cap: for example, if the add-on wording sets no rupee limit and the manual mentions an amount, the answer is that the
+contract sets no cap (cite the add-on clause), and the manual's figure is at most an internal approval step.
+A defined term (manual section 1) means exactly its
 definition. If the sources do not contain the rule asked about, or the only document that would hold the answer
 cannot be read, say so and set value to "not_found". Never guess. Today is 18 December 2026.
 For a yes/no question, the answer's first word is Yes or No.

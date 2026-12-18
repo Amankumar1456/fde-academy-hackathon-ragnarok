@@ -402,9 +402,37 @@ def tokens(text, expand=True):
     return out
 
 
-CHUNKS = load_all()
+def resolve_circular_chain(chunks, today=None):
+    """Manual 2.3 and 16.4: read the whole chain. A circular that another circular withdraws (from a date on or before
+    today) is marked withdrawn; one whose own text says it lapsed before today is marked lapsed; one that another
+    replaces is marked superseded. The statements are read from the circulars themselves, so a new circular in the
+    chain is handled without code changes. Marked circulars drop out of retrieval (EXCLUDED)."""
+    from config import TODAY
+    today = today or TODAY
+    by_ref = {c.version: c for c in chunks if c.doc_type == "circular" and c.version}
+    for c in chunks:
+        if c.doc_type != "circular":
+            continue
+        for m in re.finditer(r"(?:circular )?LS/CL/(\d{4})/(\d+)[^.]{0,80}?is withdrawn(?: with effect)? from (\d{1,2} \w+ \d{4})", c.text, re.I):
+            target, when = by_ref.get(f"LS/CL/{m.group(1)}/{m.group(2)}"), iso(m.group(3))
+            if target and target is not c and when and when <= today:
+                target.status = "withdrawn"
+                target.extra.update(withdrawn_by=c.version, withdrawn_from=when)
+                target.text = f"[WITHDRAWN from {when} by circular {c.version}] " + target.text
+        for m in re.finditer(r"(?:circular )?LS/CL/(\d{4})/(\d+)[^.]{0,60}?is replaced by", c.text, re.I):
+            target = by_ref.get(f"LS/CL/{m.group(1)}/{m.group(2)}")
+            if target and target is not c and c.effective_from and c.effective_from <= today:
+                target.status, target.extra["superseded_by"] = "superseded", c.version
+        lapse = re.search(r"lapses on (\d{1,2} \w+ \d{4})", c.text, re.I)
+        if lapse and iso(lapse.group(1)) and iso(lapse.group(1)) < today and c.status == "in_force":
+            c.status = "lapsed"
+            c.text = f"[LAPSED on {iso(lapse.group(1))}] " + c.text
+    return chunks
+
+
+CHUNKS = resolve_circular_chain(load_all())
 _INDEX = BM25Okapi([tokens(f"{c.title} {c.locator} {c.text}", expand=False) for c in CHUNKS]) if CHUNKS else None
-EXCLUDED = {"draft", "archived", "other_insurer", "superseded", "proposed", "withdrawn"}
+EXCLUDED = {"draft", "archived", "other_insurer", "superseded", "proposed", "withdrawn", "lapsed"}
 
 # ---------- optional dense retrieval (EMBED=on): BGE-small through fastembed (ONNX, no torch) ----------
 EMBED_MODEL = os.environ.get("EMBED_MODEL", "BAAI/bge-small-en-v1.5")
@@ -426,6 +454,18 @@ def _load_embeddings():
     so startup only embeds chunks it has not seen. Returns None when fastembed is not installed."""
     if _emb["matrix"] is not None or not embeddings_on():
         return _emb["matrix"]
+    with _EMB_LOCK:  # the startup warm-up and a first question must not load the model twice
+        if _emb["matrix"] is not None:
+            return _emb["matrix"]
+        return _load_embeddings_locked()
+
+
+import threading as _threading  # noqa: E402
+
+_EMB_LOCK = _threading.Lock()
+
+
+def _load_embeddings_locked():
     if _emb.get("failed"):
         return None
     try:
@@ -526,6 +566,20 @@ def _definitions():
 DEFINITIONS = _definitions()
 
 
+def _addons():
+    """Add-on name -> its clauses, read from the add-on wording's own headings ("Engine Protect add-on (code EP)")."""
+    out = {}
+    for c in CHUNKS:
+        if c.doc_type == "addon_wording" and c.locator.startswith("clause"):
+            m = re.match(r"([A-Z][\w ]+?) add-on \(code \w+\):", c.text)
+            if m:
+                out.setdefault(m.group(1).strip(), []).append(c)
+    return out
+
+
+ADDONS = _addons()
+
+
 def expand(hits, wording=None, role="claims_executive", limit=5):
     """Follow cross-references from the top hits: Schedule and clause references to the governing wording, manual
     sections, Annexure C when an endorsement or dagger note is mentioned, cited circulars, and defined terms."""
@@ -552,6 +606,12 @@ def expand(hits, wording=None, role="claims_executive", limit=5):
             want.extend(target[:1])
         if "†" in h.text:
             want.extend(c for c in CHUNKS if c.doc_type == "manual" and c.locator == "Annexure C")
+        if h.doc_type in ("manual", "sop", "faq", "brochure", "bulletin"):
+            # Manual 2.1: for an add-on, the add-on wording governs. When a secondary document talks about an
+            # add-on, bring that add-on's own clauses so the model can check one against the other.
+            for name, clauses in ADDONS.items():
+                if name.lower() in h.text.lower():
+                    want.extend(clauses[:3])
         for term, c in DEFINITIONS.items():
             if term in h.text and h is not c and not h.locator.startswith("section 1."):
                 want.append(c)
