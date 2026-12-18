@@ -26,6 +26,7 @@ sys.path.insert(0, os.path.join(ROOT, "app"))
 os.environ.setdefault("LLM_MOCK", "1")
 
 import docs  # noqa: E402
+from config import TODAY  # noqa: E402
 
 TYPES = ["text_pdf", "word", "spreadsheet", "markdown", "scan", "image", "audio"]
 
@@ -35,6 +36,8 @@ def norm(s):
 
 
 def is_gold(chunk, gold):
+    if chunk.status == "unreadable":  # a "could not be read" placeholder names the file but holds none of its content
+        return False
     return any(norm(f) in norm(chunk.file) and norm(loc) in norm(chunk.locator) for f, loc in gold)
 
 
@@ -73,7 +76,9 @@ def main():
         stats = defaultdict(lambda: {"n": 0, "r1": 0, "r5": 0})
         excl = {"n": 0, "ok": 0}
         for r in rows:
-            hits = fn(r["question"], r.get("wording"))
+            # as in router.document_question: the wording the question pins, else the one in force today
+            wording = r.get("wording") or (docs.governing_wording(TODAY) or [None])[0]
+            hits = fn(r["question"], wording)
             if r["type"] == "exclusion":
                 ok = not any(forbidden(h, r["forbid"]) for h in hits[:5])
                 excl["n"] += 1

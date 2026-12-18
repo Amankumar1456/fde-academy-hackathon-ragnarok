@@ -4,8 +4,8 @@
    "by_type": {
     "all": {
      "n": 39,
-     "r1": 19,
-     "r5": 28
+     "r1": 18,
+     "r5": 26
     },
     "text_pdf": {
      "n": 23,
@@ -34,8 +34,8 @@
     },
     "image": {
      "n": 3,
-     "r1": 2,
-     "r5": 3
+     "r1": 1,
+     "r5": 1
     },
     "audio": {
      "n": 1,
@@ -52,13 +52,13 @@
    "by_type": {
     "all": {
      "n": 39,
-     "r1": 17,
-     "r5": 29
+     "r1": 18,
+     "r5": 30
     },
     "text_pdf": {
      "n": 23,
-     "r1": 8,
-     "r5": 17
+     "r1": 10,
+     "r5": 20
     },
     "word": {
      "n": 4,
@@ -82,8 +82,8 @@
     },
     "image": {
      "n": 3,
-     "r1": 2,
-     "r5": 3
+     "r1": 1,
+     "r5": 1
     },
     "audio": {
      "n": 1,
@@ -100,13 +100,13 @@
    "by_type": {
     "all": {
      "n": 39,
-     "r1": 19,
-     "r5": 30
+     "r1": 21,
+     "r5": 31
     },
     "text_pdf": {
      "n": 23,
-     "r1": 10,
-     "r5": 18
+     "r1": 14,
+     "r5": 21
     },
     "word": {
      "n": 4,
@@ -115,7 +115,7 @@
     },
     "spreadsheet": {
      "n": 2,
-     "r1": 2,
+     "r1": 1,
      "r5": 2
     },
     "markdown": {
@@ -130,8 +130,8 @@
     },
     "image": {
      "n": 3,
-     "r1": 2,
-     "r5": 3
+     "r1": 1,
+     "r5": 1
     },
     "audio": {
      "n": 1,
@@ -148,13 +148,13 @@
    "by_type": {
     "all": {
      "n": 39,
-     "r1": 19,
-     "r5": 31
+     "r1": 21,
+     "r5": 32
     },
     "text_pdf": {
      "n": 23,
-     "r1": 10,
-     "r5": 19
+     "r1": 14,
+     "r5": 22
     },
     "word": {
      "n": 4,
@@ -163,7 +163,7 @@
     },
     "spreadsheet": {
      "n": 2,
-     "r1": 2,
+     "r1": 1,
      "r5": 2
     },
     "markdown": {
@@ -178,8 +178,8 @@
     },
     "image": {
      "n": 3,
-     "r1": 2,
-     "r5": 3
+     "r1": 1,
+     "r5": 1
     },
     "audio": {
      "n": 1,
@@ -199,9 +199,9 @@
    "type": "exclusion",
    "pass": true,
    "top": [
+    "15_Policy_Wording_Private_Car_v5.pdf, clause F1",
     "16_Motor_Claims_Manual_2026.pdf, section 2.7",
-    "16_Motor_Claims_Manual_2026.pdf, section 14.4",
-    "15_Policy_Wording_Private_Car_v5.pdf, clause F1"
+    "16_Motor_Claims_Manual_2026.pdf, section 14.4"
    ]
   },
   {
@@ -209,9 +209,9 @@
    "type": "exclusion",
    "pass": true,
    "top": [
-    "16_Motor_Claims_Manual_2026.pdf, section 2.4",
-    "02_Policy_Wording_Private_Car_v3.pdf, clause A2",
-    "16_Motor_Claims_Manual_2026.pdf, section 1.11"
+    "15_Policy_Wording_Private_Car_v5.pdf, clause A1",
+    "15_Policy_Wording_Private_Car_v5.pdf, header",
+    "15_Policy_Wording_Private_Car_v5.pdf, clause A3"
    ]
   },
   {
@@ -279,24 +279,24 @@
     "clause N3"
    ],
    "top": [
+    "15_Policy_Wording_Private_Car_v5.pdf, clause G2",
     "08_Customer_FAQ.md, What does Zero Depreciation mean?",
-    "16_Motor_Claims_Manual_2026.pdf, section 6.2",
-    "03_Addon_Covers_Wording.pdf, clause N3"
+    "15_Policy_Wording_Private_Car_v5.pdf, Schedule A"
    ]
   },
   {
    "id": "R05",
    "type": "text_pdf",
-   "r1": false,
-   "in_context": false,
+   "r1": true,
+   "in_context": true,
    "gold": [
     "03_Addon_Covers_Wording",
     "clause N4"
    ],
    "top": [
-    "06_Rate_Tables.xlsx, sheet Depreciation",
-    "16_Motor_Claims_Manual_2026.pdf, section 5.2",
-    "06_Rate_Tables.xlsx, sheet Metal_by_age"
+    "03_Addon_Covers_Wording.pdf, clause N4",
+    "15_Policy_Wording_Private_Car_v5.pdf, Schedule A",
+    "15_Policy_Wording_Private_Car_v5.pdf, clause B5"
    ]
   },
   {
@@ -332,16 +332,16 @@
   {
    "id": "R08",
    "type": "text_pdf",
-   "r1": false,
+   "r1": true,
    "in_context": true,
    "gold": [
     "Policy_Wording_Private_Car_v",
     "clause C7"
    ],
    "top": [
+    "15_Policy_Wording_Private_Car_v5.pdf, clause C7",
     "05_Surveyor_Guidelines.pdf, clause S4",
-    "16_Motor_Claims_Manual_2026.pdf, section 15.1",
-    "16_Motor_Claims_Manual_2026.pdf, section 15.3"
+    "16_Motor_Claims_Manual_2026.pdf, section 15.1"
    ]
   },
   {
@@ -356,37 +356,37 @@
    "top": [
     "16_Motor_Claims_Manual_2026.pdf, section 5.1",
     "16_Motor_Claims_Manual_2026.pdf, section 1.2",
-    "16_Motor_Claims_Manual_2026.pdf, section 7.2"
+    "15_Policy_Wording_Private_Car_v5.pdf, clause B3"
    ]
   },
   {
    "id": "R10",
    "type": "text_pdf",
-   "r1": false,
+   "r1": true,
    "in_context": true,
    "gold": [
     "Policy_Wording_Private_Car_v",
     "clause E4"
    ],
    "top": [
+    "15_Policy_Wording_Private_Car_v5.pdf, clause E4",
     "05_Surveyor_Guidelines.pdf, clause S3",
-    "16_Motor_Claims_Manual_2026.pdf, section 6.5",
-    "04_Claims_Desk_SOP.docx, section 4"
+    "16_Motor_Claims_Manual_2026.pdf, section 6.5"
    ]
   },
   {
    "id": "R11",
    "type": "text_pdf",
-   "r1": false,
-   "in_context": false,
+   "r1": true,
+   "in_context": true,
    "gold": [
     "Policy_Wording_Private_Car_v",
     "clause G2"
    ],
    "top": [
-    "08_Customer_FAQ.md, What happens to my No Claim Bonus if I make a claim?",
+    "15_Policy_Wording_Private_Car_v5.pdf, clause G2",
     "15_Policy_Wording_Private_Car_v5.pdf, clause G1",
-    "02_Policy_Wording_Private_Car_v3.pdf, clause G1"
+    "15_Policy_Wording_Private_Car_v5.pdf, Schedule C"
    ]
   },
   {
@@ -453,15 +453,15 @@
    "id": "R16",
    "type": "text_pdf",
    "r1": false,
-   "in_context": false,
+   "in_context": true,
    "gold": [
     "16_Motor_Claims_Manual_2026",
     "section 10.3"
    ],
    "top": [
     "16_Motor_Claims_Manual_2026.pdf, section 1.25",
-    "16_Motor_Claims_Manual_2026.pdf, section 10.1",
-    "16_Motor_Claims_Manual_2026.pdf, section 10.2"
+    "16_Motor_Claims_Manual_2026.pdf, section 10.2",
+    "16_Motor_Claims_Manual_2026.pdf, section 10.3"
    ]
   },
   {
@@ -476,7 +476,7 @@
    "top": [
     "16_Motor_Claims_Manual_2026.pdf, section 7.5",
     "16_Motor_Claims_Manual_2026.pdf, Annexure C",
-    "16_Motor_Claims_Manual_2026.pdf, section 7.3"
+    "15_Policy_Wording_Private_Car_v5.pdf, clause E5"
    ]
   },
   {
@@ -535,8 +535,8 @@
    ],
    "top": [
     "05_Surveyor_Guidelines.pdf, clause S4",
-    "16_Motor_Claims_Manual_2026.pdf, section 15.1",
-    "16_Motor_Claims_Manual_2026.pdf, section 8.3"
+    "15_Policy_Wording_Private_Car_v5.pdf, clause C7",
+    "16_Motor_Claims_Manual_2026.pdf, section 15.1"
    ]
   },
   {
@@ -551,7 +551,7 @@
    "top": [
     "04_Claims_Desk_SOP.docx, section 5",
     "06_Rate_Tables.xlsx, sheet Approval_limits",
-    "Circular_LS-CL-2026-44_scanned.pdf, circular LS/CL/2026/44"
+    "15_Policy_Wording_Private_Car_v5.pdf, clause C4A"
    ]
   },
   {
@@ -587,16 +587,16 @@
   {
    "id": "R25",
    "type": "spreadsheet",
-   "r1": true,
+   "r1": false,
    "in_context": true,
    "gold": [
     "06_Rate_Tables",
     "sheet Depreciation"
    ],
    "top": [
+    "15_Policy_Wording_Private_Car_v5.pdf, clause C3",
     "06_Rate_Tables.xlsx, sheet Depreciation",
-    "20_Rate_Card_Addendum_RC-2027-01.pdf, page 1",
-    "bulletin_2026-11-09.md, item 2"
+    "15_Policy_Wording_Private_Car_v5.pdf, clause A3"
    ]
   },
   {
@@ -640,8 +640,8 @@
    ],
    "top": [
     "bulletin_2026-12-07.md, item 2",
-    "13_Helpline_Call_Transcripts.md, Agent:",
-    "16_Motor_Claims_Manual_2026.pdf, section 1.15"
+    "15_Policy_Wording_Private_Car_v5.pdf, clause B7",
+    "15_Policy_Wording_Private_Car_v5.pdf, clause F4"
    ]
   },
   {
@@ -655,8 +655,8 @@
    ],
    "top": [
     "Circular_LS-CL-2026-43.pdf, circular LS/CL/2026/43",
-    "16_Motor_Claims_Manual_2026.pdf, section 1.19",
-    "16_Motor_Claims_Manual_2026.pdf, section 4.2"
+    "15_Policy_Wording_Private_Car_v5.pdf, clause F3",
+    "16_Motor_Claims_Manual_2026.pdf, section 1.19"
    ]
   },
   {
@@ -746,14 +746,14 @@
    "top": [
     "20_Rate_Card_Addendum_RC-2027-01.pdf, page 1",
     "06_Rate_Tables.xlsx, sheet Depreciation",
-    "16_Motor_Claims_Manual_2026.pdf, Annexure E"
+    "15_Policy_Wording_Private_Car_v5.pdf, clause A1"
    ]
   },
   {
    "id": "R36",
    "type": "image",
    "r1": false,
-   "in_context": true,
+   "in_context": false,
    "gold": [
     "SV-26-0002811_field_note",
     ""
@@ -767,8 +767,8 @@
   {
    "id": "R37",
    "type": "image",
-   "r1": true,
-   "in_context": true,
+   "r1": false,
+   "in_context": false,
    "gold": [
     "chat_screenshot_CL-26-0001886",
     ""
@@ -790,8 +790,8 @@
    ],
    "top": [
     "15_Policy_Wording_Private_Car_v5.pdf, clause F2",
-    "02_Policy_Wording_Private_Car_v3.pdf, clause F2",
-    "01_Policy_Wording_Private_Car_v4.pdf, clause F2"
+    "13_Helpline_Call_Transcripts.md, Agent:",
+    "08_Customer_FAQ.md, Who can call about my claim?"
    ]
   },
   {
