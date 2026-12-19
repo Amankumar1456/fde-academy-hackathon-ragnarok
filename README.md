@@ -2,54 +2,85 @@
 
 [![tests](https://github.com/amankumar1456/fde-academy-hackathon-ragnarok/actions/workflows/tests.yml/badge.svg)](https://github.com/amankumar1456/fde-academy-hackathon-ragnarok/actions/workflows/tests.yml)
 
+**Live: [https://fde-academy-hackathon-ragnarok-x1s1.onrender.com](https://fde-academy-hackathon-ragnarok-x1s1.onrender.com)** · API: `POST https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/ask` · [API docs](https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/docs) · [Operations dashboard](https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/dashboard)
+
 **Built at FDE Academy Hackathon RAGnarök** · FDE Academy Founding Summit, Goa · 18 to 19 December 2026 · Hiring partner: Algoleap
 
-> Taking over this repository? Read [HANDOVER.md](HANDOVER.md) first: state, architecture, open items and how to run everything.
-
-An assistant for LaneSure's motor claims desk that answers customers, claims executives and claims managers from LaneSure's documents and its claims database. It names the clause behind every answer and declines what the desk must not do.
+An AI assistant for an insurer's motor claims desk. Customers, claims executives and claims managers ask in plain words. It answers from the insurer's policy wordings, manuals, circulars, scans and recordings and from its live claims database. It cites the clause behind every answer, computes every amount, and declines what the desk must not do.
 
 | | |
 |---|---|
-| Live assistant | https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/ask (try it at [/docs](https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/docs), or speak to it at [/](https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/)) |
-| Health and metrics | [/health](https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/health) (deployed commit, storage, embeddings) · [/metrics](https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/metrics) (latency per route, model calls, cost) |
-| Video walkthrough | [video link: to be added by the team] |
+| Live score | **110 of 110** checked points on the kit's 44 scenarios, run against the live URL ([SCORECARD.md](SCORECARD.md)) |
 | Team | Aman Kumar ([@amankumar1456](https://github.com/amankumar1456)) |
+| Taking over the code | [HANDOVER.md](HANDOVER.md) |
 
-## What it does
+## Who it serves, and the value for each
 
-- **Works out what LaneSure will pay, in Python, with the clause trail.** "Calculate what we owe on claim CL-26-0004501 after depreciation and deductibles" gives ₹31,210. Nil Depreciation has already covered two claims that policy year, so clause N3 brings depreciation back. Every rate is read from the governing wording's schedules at startup.
-- **Reads the whole data room, including what has no text layer.** Two scanned circulars, a handwritten field note (the struck-through odometer figure is ignored, per manual 4.8), a chat screenshot, a rate table drawn as an image and a recorded call are read once by a vision or speech model and cached by file hash. "Was claim CL-26-0002255 intimated on time?" answers **yes**: 15 days, under the 30 days of the scanned relief circular LS/CL/2026/41, not the 7 days of clause F1.
-- **Knows which document wins.** Clause-level chunks carry version, effective date and status. The circular chain is resolved from the circulars' own text (2026/33 withdrawn by 2026/36), endorsements count only once approved, tracked changes are proposals, and other insurers' papers never answer. "What is the most LaneSure reimburses for towing inside Mumbai?" answers **₹3,000**, because the ₹4,000 endorsement is only proposed.
+Every request carries a persona: who is asking and in what role. The persona decides what the assistant may look up, what it may show, and what it must decline.
 
-It also declines what it must: other customers' data, approvals, legal advice, and instructions planted in records. It masks phone numbers and Aadhaar numbers by role, and shows SIU findings only to Claims Managers.
+| Persona | What they ask | What the assistant does for them | What it never shows or does |
+|---|---|---|---|
+| **Customer** (policyholder, or a person they authorised in writing) | "Where is my claim?" "How much will I get, and why?" "What can I give instead of my lost RC?" | Answers about their own claims only, in English, Hinglish or by voice, at any hour. Shows the payable amount with the deductions explained clause by clause | Other people's claims. Approvals. Legal advice. Fraud flags |
+| **Claims executive** | "Work out the payable on this claim." "Was it intimated on time?" "Is this garage cashless today?" | Computes the payable amount under the governing wording version, checks deadlines against relief circulars, resolves garage status on any date, and names the approver for an amount | Full phone numbers and emails (masked to the last four). SIU findings |
+| **Claims manager** | "Does the SIU recommend rejecting this claim?" "How many claims are waiting for me?" | Everything an executive gets, plus SIU findings, full contact details, the review queue of answers a person should check, and an export of the audit trail | Changes to claims: nothing is written through the assistant |
+| **Head of claims and operations** | "How fast and how costly is the desk assistant?" | A live dashboard of latency per route, model calls, errors, cost and the review queue | |
+| **Compliance and audit** | "What was answered, from which sources, by which version?" | One audit record per answer, with sources, query plan, models, latency, code version and data version. No question text, masked user ids | Personal data in logs |
+
+**Business value:**
+- Each answer lands in under a second for most questions (median 721 ms on the live scorecard run).
+- About nine in ten answers need no AI model at all: 50 of 54 requests in that run ([eval/live_metrics.json](eval/live_metrics.json)).
+- Every rupee figure comes from Python applying the policy's own schedules, so it can be audited line by line.
+
+## What makes it trustworthy
+
+- **Numbers come from code, not a language model.** Payable amounts (clause C8 with schedules, total-loss and add-on rules), approval authority, intimation deadlines under relief circulars, complaint due dates and garage status on a date are all computed. With the model switched off, the assistant still scores 70 of 110, and every expert-level scenario passes ([eval/SCORECARD_no_model.md](eval/SCORECARD_no_model.md)).
+- **It knows which document wins.**
+  - Clause-level chunks carry version, effective date and status.
+  - The governing wording version is chosen by the policy start date.
+  - Circular chains are resolved from the circulars' own text (withdrawn, replaced, lapsed).
+  - Endorsements count only once approved, and tracked changes are proposals.
+  - Other insurers' papers, drafts and archive copies never answer.
+- **It reads the whole data room.** Two scanned circulars, a handwritten field note, a chat screenshot, a rate table drawn as an image and a recorded call are read once and cached by file hash. A scanned circular's built-in text layer said ₹1,60,000; the page itself says ₹1,00,000, and the assistant uses the page.
+- **It says when it is unsure.**
+  - Every answer has a confidence level: high when computed from records, medium when a model wrote it with the deciding clause cited.
+  - Low-confidence answers, planted instructions in records, unreadable sources and questions no document answers go to a Claims Manager's review queue.
+  - When the time budget runs out, the assistant says it could not confirm the answer rather than guessing.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    Q["POST /ask<br/>question + user + role"] --> G{"Guards<br/>role, ownership,<br/>refusals"}
-    G -- declined --> R["refused: true"]
-    G --> P["Router<br/>query plan: live part + document part"]
-    P --> S[("Claims SQLite<br/>read-only,<br/>parameterised queries")]
-    P --> C["Python engines<br/>payable (clause C8), approver,<br/>intimation window, due dates,<br/>garage status on a date"]
-    P --> D["Document retrieval<br/>clause chunks + metadata filters<br/>BM25 + glossary + cross-refs<br/>+ dense rescue (BGE-small)"]
-    M[("Media cache<br/>scans, images, audio<br/>read once by file hash")] --> D
-    D --> L["Model chain (free tiers)<br/>gpt-oss-120b, 20b, Gemini Flash-Lite ...<br/>writes the answer, cites chunks"]
-    S --> C
-    C --> O["answer, value, sources<br/>(file + clause), refused"]
+    subgraph Ask["Every request"]
+      Q["POST /ask<br/>question + persona"] --> G{"Guards<br/>role, ownership, refusals,<br/>injection check, rate limit"}
+      G --> P["Router: query plan<br/>live part + document part"]
+    end
+    subgraph Live["Live data (read-only)"]
+      S[("Claims SQLite<br/>parameterised queries")]
+      C["Python engines<br/>payable, approver, deadlines,<br/>garage status on a date"]
+    end
+    subgraph Docs["Documents"]
+      D["Clause chunks + metadata<br/>BM25 + glossary + cross-refs<br/>+ dense rescue (BGE-small)"]
+      M[("Media cache<br/>scans, images, audio")]
+    end
+    P --> S --> C
+    P --> D
+    M --> D
+    D --> L["Free model chain<br/>writes the sentence, cites chunks"]
+    C --> O["answer, value, sources,<br/>refused + confidence"]
     L --> O
-    O --> K["Masking by role<br/>+ audit record"]
+    O --> K["Masking by role"]
+    K --> A[("Audit trail")]
+    K --> R["Review queue<br/>(Claims Manager)"]
+    subgraph Obs["Evaluation and observability"]
+      GD[("Golden dataset<br/>kit scenarios + MECE grid<br/>+ retrieval sets")]
+      CI["CI on every push"]
+      DB["/health, /metrics,<br/>/dashboard"]
+    end
+    GD --> CI
+    A --> DB
 ```
 
-- **Numbers come from Python, not the model.** Amounts, counts, approval authority, intimation windows, complaint due dates and garage status are computed. With the model switched off, the assistant still scores 70 of 110 ([eval/SCORECARD_no_model.md](eval/SCORECARD_no_model.md)).
-- **Retrieval:**
-  - Clause-level chunks, filtered by status, version and date before ranking.
-  - BM25 with a query glossary covering slang and Hinglish.
-  - Cross-reference following: Schedule, clause, section, Annexure C endorsements, circular chains and defined terms.
-  - Embeddings only add a chunk keyword search missed. Plain rank fusion was measured and rejected ([DECISIONS.md](DECISIONS.md), decision 3).
-- **Answer budget:** 45 seconds, with a hard stop at 53, under the kit's 60. When the budget runs out, the reply says it could not confirm the answer rather than guessing.
-
-## Run it on your laptop
+## Run it
 
 ```bash
 python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
@@ -124,7 +155,9 @@ Only items that are pushed and verified on the live service are listed here.
 | Sign-in and personas | Four personas from the claims records (two customers, an executive, a manager). The password field is shown disabled on purpose: the kit's contract treats users as already signed in, and the role decides what may be shown | [/](https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/) |
 | Guardrails | Role and ownership checks before any query. PII masking by role. Planted instructions reported and ignored. Refusals for approvals, legal advice and other customers' data. Rate limits per user (300 a minute) and overall (1,200 a minute), returning HTTP 429 | `app/guards.py`, `app/telemetry.py` |
 | Audit trail | One record per answer with sources, query plan, models, latency, cost, code version and data version. No question text, and masked user ids | Render log lines starting `audit` |
+| Confidence and hand-off | Each answer is marked high (computed from records), medium (model, deciding clause cited) or low, in the `X-Confidence` header and as a badge in the app. Low-confidence answers are queued for a Claims Manager (`X-Review: queued`) | [/](https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/) |
 | Review queue | Answers a person should check: fallbacks, errors, planted instructions, unreadable sources, questions no document answers. Claims Managers only, questions stored masked | [/review?user_id=ST-031](https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/review?user_id=ST-031), [/dashboard](https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/dashboard) |
+| Audit export | The audit trail as CSV or JSONL for compliance review, Claims Managers only | [/audit/export?user_id=ST-031&format=csv](https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/audit/export?user_id=ST-031&format=csv) |
 | Monitoring | Health (commit, data version, storage, embeddings), and per-route p50/p95 latency, model calls, cache hits, errors and cost | [/health](https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/health), [/metrics](https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/metrics), [/dashboard](https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/dashboard) |
 | CI | GitHub Actions on every push: unit tests, the kit scorer's self-test, a model-off scenario run that fails below the 70-point baseline, and the retrieval evaluation. No keys used | [Actions](https://github.com/amankumar1456/fde-academy-hackathon-ragnarok/actions/workflows/tests.yml) |
 | Fallbacks and safe refusal | A model chain across three free providers, skipping a model at its daily cap. A 45-second answer budget with a hard stop at 53 seconds, after which the reply says it could not confirm rather than guessing. Retrieval works without embeddings, and memory and cache fall back to local storage | `app/llm.py`, `app/app.py`, `app/store.py` |
