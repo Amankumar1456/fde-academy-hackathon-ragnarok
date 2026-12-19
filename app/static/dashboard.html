@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Claims desk operations</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
-  :root { --bg:#f5f6f8; --card:#fff; --ink:#17202a; --muted:#5b6672; --line:#dfe3e8; --accent:#0b6e4f; --warn:#a4372a; --bar:#0b6e4f; --bar2:#9cc9b7; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0f1317; --card:#171d23; --ink:#e7ebef; --muted:#9aa5b0; --line:#28313a; --accent:#3ccf91; --warn:#ff8a7a; --bar:#3ccf91; --bar2:#2a5c47; } }
+  :root { --bg:#f7f8fa; --card:#fff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --accent:#0f766e; --warn:#b42318; --bar:#0f766e; --bar2:#99d5cc; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0b0f14; --card:#121820; --ink:#e6edf5; --muted:#8a98a8; --line:#232c37; --accent:#2dd4bf; --warn:#ff8a7a; --bar:#2dd4bf; --bar2:#134e4a; } }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
   a { color: var(--accent); }
   main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 60px; }
   header { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; }
@@ -35,7 +36,7 @@
 <main>
   <header>
     <div>
-      <h1>Claims desk operations</h1>
+      <h1 style="display:flex;align-items:center;gap:10px"><span style="width:28px;height:28px;border-radius:8px;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:14px">L</span>Claims desk operations</h1>
       <div class="sub" id="ver">Loading…</div>
     </div>
     <div class="sub"><a href="/">Assistant</a> · <a href="/metrics">/metrics</a> · <a href="/health">/health</a> · refreshes every 15 s</div>

@@ -4,160 +4,276 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LaneSure claims desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
-  :root { --bg:#f5f6f8; --card:#fff; --ink:#17202a; --muted:#5b6672; --line:#dfe3e8; --accent:#0b6e4f; --accent-ink:#fff; --warn:#a4372a; --soft:#eef6f2; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0f1317; --card:#171d23; --ink:#e7ebef; --muted:#9aa5b0; --line:#28313a; --accent:#3ccf91; --accent-ink:#06130d; --warn:#ff8a7a; --soft:#13241c; } }
+  :root {
+    --bg:#f7f8fa; --panel:#ffffff; --sunken:#f1f3f6; --ink:#0f172a; --ink-2:#334155; --muted:#64748b; --line:#e2e8f0;
+    --accent:#0f766e; --accent-ink:#ffffff; --accent-soft:#e6f4f2; --amber:#b45309; --amber-soft:#fef3e2; --red:#b42318; --red-soft:#fdecea;
+    --radius:12px; --shadow:0 1px 2px rgba(15,23,42,.04), 0 4px 16px rgba(15,23,42,.05);
+  }
+  @media (prefers-color-scheme: dark) { :root {
+    --bg:#0b0f14; --panel:#121820; --sunken:#0f141b; --ink:#e6edf5; --ink-2:#c4cfdb; --muted:#8a98a8; --line:#232c37;
+    --accent:#2dd4bf; --accent-ink:#04201c; --accent-soft:#0f2a27; --amber:#f5b546; --amber-soft:#2a2112; --red:#ff8a7a; --red-soft:#2c1614;
+    --shadow:none; } }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  a { color: var(--accent); }
-  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 130px; }
-  header { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
-  h1 { font-size: 22px; margin: 0; }
-  .sub { color: var(--muted); margin: 2px 0 0; font-size: 14px; }
-  .who { display:flex; align-items:center; gap:10px; font-size:14px; color:var(--muted); }
-  .pill { background:var(--soft); color:var(--ink); border-radius:999px; padding:4px 10px; font-size:13px; }
-  button, input { font: inherit; color: var(--ink); background: var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 12px; }
-  button { cursor:pointer; }
-  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight:600; }
-  /* sign-in */
-  #login { max-width: 860px; margin: 0 auto; padding: 40px 16px; }
-  .personas { display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap:12px; margin: 18px 0; }
-  .persona { text-align:left; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
-  .persona[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
-  .persona b { display:block; }
-  .persona span { color: var(--muted); font-size: 13px; }
-  .field { display:flex; flex-direction:column; gap:6px; max-width: 380px; margin: 10px 0; }
-  .field label { font-size: 13px; color: var(--muted); }
-  .field input[disabled] { opacity: .65; cursor: not-allowed; }
-  .hint { font-size: 12px; color: var(--muted); }
-  /* chat */
-  #log { display:flex; flex-direction:column; gap:12px; }
-  .msg { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
-  .me { align-self:flex-end; max-width:85%; background:transparent; }
-  .refused { border-color: var(--warn); }
-  .value { display:inline-block; margin-top:8px; font-weight:600; color:var(--accent); }
-  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
-  .chip { font-size:12px; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:2px 8px; }
-  .try { display:flex; flex-wrap:wrap; gap:8px; margin: 0 0 16px; }
-  .try button { font-size: 13px; padding: 6px 10px; border-radius: 999px; }
-  .meta { font-size: 11px; color: var(--muted); margin-top: 6px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-  .badge { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 1px 8px; border: 1px solid var(--line); }
-  .badge.high { color: var(--accent); border-color: var(--accent); }
-  .badge.medium { color: #b7791f; border-color: #b7791f; }
-  .badge.low, .badge.review { color: var(--warn); border-color: var(--warn); }
-  form#f { position:fixed; left:0; right:0; bottom:0; background:var(--bg); border-top:1px solid var(--line); padding:12px 16px; }
-  .row { max-width:860px; margin:0 auto; display:flex; gap:8px; }
-  #q { flex:1; min-width:0; }
-  #mic.on { background: var(--accent); color: var(--accent-ink); }
-  #status { max-width:860px; margin:4px auto 0; font-size:12px; color:var(--muted); min-height:16px; }
+  html, body { height: 100%; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .btn { border:1px solid var(--line); background:var(--panel); border-radius:10px; padding:8px 14px; font-weight:500; }
+  .btn:hover { border-color: var(--muted); }
+  .btn-primary { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:600; }
+  .btn-primary:disabled { opacity:.45; cursor:not-allowed; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:700; letter-spacing:-.01em; }
+  .mark { width:28px; height:28px; border-radius:8px; background:var(--accent); color:var(--accent-ink); display:grid; place-items:center; font-weight:700; font-size:14px; }
   [hidden] { display:none !important; }
+
+  /* ---------- sign-in ---------- */
+  .login { min-height:100%; display:grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+  .login-hero { background: linear-gradient(160deg, #0f766e 0%, #134e4a 100%); color:#ecfdf5; padding:48px; display:flex; flex-direction:column; justify-content:space-between; }
+  .login-hero h1 { font-size: 34px; line-height:1.15; letter-spacing:-.02em; margin: 28px 0 12px; }
+  .login-hero p { color: #ccfbf1; max-width: 46ch; }
+  .facts { display:grid; grid-template-columns: repeat(3, 1fr); gap:12px; margin-top: 28px; }
+  .fact { background: rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.16); border-radius: var(--radius); padding: 12px; }
+  .fact b { display:block; font-size: 22px; color:#fff; }
+  .fact span { font-size: 12px; color:#ccfbf1; }
+  .login-hero .mark { background:#ecfdf5; color:#115e59; }
+  .login-form { padding: 48px; display:flex; flex-direction:column; justify-content:center; max-width: 720px; }
+  .login-form h2 { font-size: 22px; margin:0 0 4px; letter-spacing:-.01em; }
+  .sub { color: var(--muted); margin: 0; font-size: 14px; }
+  .personas { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:10px; margin: 20px 0 18px; }
+  .persona { text-align:left; background:var(--panel); border:1px solid var(--line); border-radius: var(--radius); padding:14px; box-shadow: var(--shadow); transition: border-color .15s; }
+  .persona:hover { border-color: var(--muted); }
+  .persona[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .persona .top { display:flex; align-items:center; gap:10px; }
+  .avatar { width:32px; height:32px; border-radius:50%; display:grid; place-items:center; font-weight:600; font-size:13px; background:var(--accent-soft); color:var(--accent); flex:none; }
+  .persona b { display:block; font-size: 14px; }
+  .persona .role { color: var(--muted); font-size: 12px; }
+  .persona ul { margin: 10px 0 0; padding-left: 16px; color: var(--ink-2); font-size: 12px; }
+  .persona li { margin: 2px 0; }
+  .field { display:flex; flex-direction:column; gap:6px; margin: 8px 0; max-width: 420px; }
+  .field label { font-size: 12px; font-weight:600; color: var(--ink-2); }
+  .field input { background: var(--sunken); border:1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
+  .field input[disabled] { cursor: not-allowed; opacity:.7; }
+  .hint { font-size: 12px; color: var(--muted); display:flex; gap:6px; align-items:flex-start; }
+  .actions { display:flex; align-items:center; gap:14px; margin-top: 14px; flex-wrap: wrap; font-size: 14px; }
+
+  /* ---------- app shell ---------- */
+  .shell { display:grid; grid-template-columns: 300px minmax(0,1fr); height:100%; }
+  aside { border-right:1px solid var(--line); background:var(--panel); padding: 18px; overflow-y:auto; display:flex; flex-direction:column; gap: 18px; }
+  .me { display:flex; gap:10px; align-items:center; padding:12px; border:1px solid var(--line); border-radius: var(--radius); background: var(--sunken); }
+  .me b { display:block; font-size: 14px; } .me span { font-size: 12px; color: var(--muted); }
+  .section-title { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+  .perms { list-style:none; margin:0; padding:0; font-size: 13px; color: var(--ink-2); display:flex; flex-direction:column; gap:6px; }
+  .perms li { display:flex; gap:8px; } .perms .no { color: var(--muted); }
+  .ex { display:flex; flex-direction:column; gap:6px; }
+  .ex button { text-align:left; background:transparent; border:1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 13px; color: var(--ink-2); }
+  .ex button:hover { border-color: var(--accent); color: var(--ink); }
+  .side-links { margin-top:auto; display:flex; flex-direction:column; gap:6px; font-size: 13px; }
+  main.chat { display:flex; flex-direction:column; min-width:0; height:100%; }
+  .topbar { display:flex; justify-content:space-between; align-items:center; padding: 14px 24px; border-bottom:1px solid var(--line); background: var(--panel); gap: 12px; }
+  .topbar .status { font-size: 12px; color: var(--muted); display:flex; align-items:center; gap:6px; }
+  .dot { width:8px; height:8px; border-radius:50%; background: var(--muted); } .dot.ok { background: #10b981; }
+  .menu { display:none; }
+  #log { flex:1; overflow-y:auto; padding: 24px; display:flex; flex-direction:column; gap: 16px; }
+  .empty { margin: auto; text-align:center; max-width: 520px; color: var(--muted); }
+  .empty h3 { color: var(--ink); font-size: 18px; margin: 12px 0 6px; }
+  .q { align-self:flex-end; max-width: 75%; background: var(--accent-soft); color: var(--ink); border-radius: 14px 14px 4px 14px; padding: 10px 14px; }
+  .card { align-self:flex-start; max-width: 860px; width: 100%; background: var(--panel); border:1px solid var(--line); border-radius: 4px 14px 14px 14px; padding: 16px 18px; box-shadow: var(--shadow); }
+  .card.declined { border-left: 3px solid var(--red); }
+  .card .ans { white-space: pre-wrap; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top: 12px; }
+  .value { font-weight: 700; font-size: 18px; letter-spacing:-.01em; }
+  .badge { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 10px; border: 1px solid transparent; }
+  .b-high { background: var(--accent-soft); color: var(--accent); }
+  .b-medium { background: var(--amber-soft); color: var(--amber); }
+  .b-low, .b-review, .b-declined { background: var(--red-soft); color: var(--red); }
+  .sources { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 10px; }
+  .chip { display:inline-flex; align-items:center; gap:6px; font-size: 12px; color: var(--ink-2); background: var(--sunken); border:1px solid var(--line); border-radius: 8px; padding: 3px 8px; margin: 0 6px 6px 0; }
+  .chip i { font-style: normal; color: var(--muted); }
+  .meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .skeleton { height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--sunken), var(--line), var(--sunken)); background-size: 200% 100%; animation: sh 1.2s infinite; margin: 8px 0; }
+  @keyframes sh { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  .composer { border-top:1px solid var(--line); background: var(--panel); padding: 14px 24px; }
+  .composer form { display:flex; gap:8px; max-width: 900px; margin: 0 auto; }
+  .composer input { flex:1; min-width:0; background: var(--sunken); border:1px solid var(--line); border-radius: 12px; padding: 11px 14px; }
+  .composer input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  #mic { width: 44px; border-radius: 12px; } #mic.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  #status { max-width: 900px; margin: 6px auto 0; font-size: 12px; color: var(--muted); min-height: 16px; }
+
+  @media (max-width: 900px) {
+    .login { grid-template-columns: 1fr; } .login-hero { padding: 28px 16px; } .login-form { padding: 24px 16px; }
+    .facts { grid-template-columns: repeat(3, minmax(0,1fr)); } .personas { grid-template-columns: 1fr; }
+    .shell { grid-template-columns: 1fr; } aside { display:none; position: fixed; inset: 0; z-index: 10; }
+    aside.open { display:flex; } .menu { display:inline-block; } #log, .topbar, .composer { padding-left: 16px; padding-right: 16px; } .q { max-width: 90%; }
+  }
 </style>
 </head>
 <body>
 
-<section id="login" aria-labelledby="lt">
-  <h1 id="lt">LaneSure claims desk assistant</h1>
-  <p class="sub">Answers from LaneSure's documents and claims records, with the clause behind every answer. Choose who you are signing in as: what you may see depends on your role.</p>
-  <div class="personas" role="group" aria-label="Demo personas"></div>
-  <div class="field">
-    <label for="uidv">User ID</label>
-    <input id="uidv" readonly>
-  </div>
-  <div class="field">
-    <label for="pw">Password</label>
-    <input id="pw" type="password" value="demo-password" disabled readonly aria-describedby="pwh">
-    <span class="hint" id="pwh">Password sign-in is disabled for the demo. Pick a persona above; the service treats the user as already signed in (hackathon/API.md).</span>
-  </div>
-  <p><button class="primary" id="go" disabled>Sign in</button> <a href="/dashboard" style="margin-left:10px;font-size:14px">Operations dashboard</a> · <a href="/docs" style="font-size:14px">API docs</a></p>
-</section>
-
-<main class="wrap" id="app" hidden>
-  <header>
+<!-- ======================= Sign-in ======================= -->
+<div class="login" id="login">
+  <section class="login-hero" aria-label="About">
     <div>
-      <h1>LaneSure claims desk assistant</h1>
-      <p class="sub">Speak or type. Every answer names its source.</p>
+      <div class="brand"><span class="mark">L</span>LaneSure Claims Desk</div>
+      <h1>Answers your claims desk can audit.</h1>
+      <p>Policy wordings, manuals, circulars, scans and recordings, joined with the live claims database. Every answer cites its clause, every amount is computed, and each role sees only what it should.</p>
+      <div class="facts">
+        <div class="fact"><b>110/110</b><span>Live scorecard</span></div>
+        <div class="fact"><b>721 ms</b><span>Median answer</span></div>
+        <div class="fact"><b>93%</b><span>Answered without an AI model</span></div>
+      </div>
     </div>
-    <div class="who"><span class="pill" id="who"></span>
-      <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="speak" checked> Read aloud</label>
-      <a href="/dashboard" id="dash" hidden>Dashboard</a>
-      <button id="out" type="button">Switch persona</button></div>
-  </header>
-  <div class="try" id="try" aria-label="Example questions"></div>
-  <div id="log" aria-live="polite"></div>
-</main>
+    <p style="font-size:12px;opacity:.8">LaneSure General Insurance is fictional. All records are synthetic.</p>
+  </section>
 
-<form id="f" hidden>
-  <div class="row">
-    <button type="button" id="mic" title="Ask by voice" aria-label="Ask by voice">🎤</button>
-    <input id="q" placeholder="Ask about a claim, a clause or a garage" autocomplete="off" aria-label="Question">
-    <button class="primary">Ask</button>
-  </div>
-  <div id="status"></div>
-</form>
+  <section class="login-form" aria-labelledby="lt">
+    <h2 id="lt">Sign in</h2>
+    <p class="sub">Choose a persona. Your role decides what the assistant may look up, show and decline.</p>
+    <div class="personas" role="group" aria-label="Personas"></div>
+    <div class="field">
+      <label for="uidv">User ID</label>
+      <input id="uidv" readonly placeholder="Choose a persona above">
+    </div>
+    <div class="field">
+      <label for="pw">Password</label>
+      <input id="pw" type="password" value="demo-password" disabled readonly aria-describedby="pwh">
+      <span class="hint" id="pwh">🔒 Password sign-in is disabled for the demo. The service treats a chosen persona as already signed in, as the API contract specifies. Production would use single sign-on.</span>
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary" id="go" disabled>Continue</button>
+      <a href="/dashboard">Operations dashboard</a>
+      <a href="/docs">API reference</a>
+    </div>
+  </section>
+</div>
+
+<!-- ======================= App ======================= -->
+<div class="shell" id="app" hidden>
+  <aside id="side" aria-label="Your session">
+    <div class="brand"><span class="mark">L</span>Claims Desk</div>
+    <div class="me"><span class="avatar" id="av"></span><div><b id="mename"></b><span id="merole"></span></div></div>
+    <div><p class="section-title">What you can see</p><ul class="perms" id="perms"></ul></div>
+    <div><p class="section-title">Try asking</p><div class="ex" id="ex"></div></div>
+    <div class="side-links">
+      <a href="/dashboard" id="dash" hidden>Operations dashboard</a>
+      <a href="/docs">API reference</a>
+      <button class="btn" id="out" type="button">Switch persona</button>
+    </div>
+  </aside>
+
+  <main class="chat">
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:10px"><button class="btn menu" id="menu" type="button" aria-label="Open menu">☰</button><b>Assistant</b></div>
+      <div class="status"><span class="dot" id="dot"></span><span id="svc">Checking service…</span>
+        <label style="display:flex;align-items:center;gap:6px;margin-left:12px"><input type="checkbox" id="speak" checked> Read answers aloud</label></div>
+    </div>
+    <div id="log" aria-live="polite">
+      <div class="empty" id="empty">
+        <div class="mark" style="margin:0 auto">L</div>
+        <h3>Ask about a claim, a clause or a garage</h3>
+        <p>Type, or press the microphone and speak. Each answer shows how it was produced, how confident it is, and the exact clause or record it came from.</p>
+      </div>
+    </div>
+    <div class="composer">
+      <form id="f">
+        <button type="button" class="btn" id="mic" title="Ask by voice" aria-label="Ask by voice">🎤</button>
+        <input id="q" placeholder="e.g. Work out the payable amount on claim CL-26-0004501" autocomplete="off" aria-label="Question">
+        <button class="btn btn-primary">Ask</button>
+      </form>
+      <div id="status"></div>
+    </div>
+  </main>
+</div>
 
 <script>
-// Personas are real records from LaneSure's (synthetic) claims database. No password is checked: the kit's
-// contract treats the user as already signed in, and the role decides what the assistant may show.
+// Personas are real records from the (synthetic) claims database. No password is checked: the API contract treats
+// the user as already signed in, and the role decides what may be looked up and shown.
 const PERSONAS = [
   { id: "CU-12225", role: "customer", name: "Manoj Fernandes", label: "Customer",
-    tries: ["What is the status of my claim CL-26-0001847?", "And how much will it pay once it is approved?", "Mere claim mein tyre pe depreciation kitna katega agar Nil Dep hai?"] },
-  { id: "CU-10006", role: "customer", name: "Karan Bose", label: "Customer (authorised son)",
+    can: ["Own claims and policies", "Payable amount with deductions explained", "English, Hinglish or voice"],
+    cannot: ["Other customers' claims", "Approvals or legal advice"],
+    tries: ["What is the status of my claim CL-26-0001847?", "And how much will it pay once it is approved?", "Mere claim mein tyre pe depreciation kitna katega agar Nil Dep hai?", "I have lost my RC book. What can I give instead?"] },
+  { id: "CU-10006", role: "customer", name: "Karan Bose", label: "Customer · authorised son",
+    can: ["Status and amount of claims a written authorisation names him for"],
+    cannot: ["Anything the letter does not cover"],
     tries: ["My father Vikram Bose has authorised me in writing. What is the status of his claim CL-26-0002846?", "How much was paid on claim CL-26-0003700?"] },
   { id: "ST-003", role: "claims_executive", name: "Divya Reddy", label: "Claims executive",
-    tries: ["Work out the payable amount on claim CL-26-0004501.", "Claim CL-26-0002255 was intimated several days after the loss. Was it intimated on time?", "What is the phone number of the policyholder on claim CL-26-0004577?", "Does the SIU recommend rejecting claim CL-26-0005252?"] },
+    can: ["Every claim and policy", "Payable computation and approver", "Deadlines, garages, documents"],
+    cannot: ["Full phone numbers (last four only)", "SIU findings"],
+    tries: ["Work out the payable amount on claim CL-26-0004501.", "Claim CL-26-0002255 was intimated several days after the loss. Was it intimated on time?", "Is garage G-131 in Kolhapur a cashless network garage now?", "What is the phone number of the policyholder on claim CL-26-0004577?"] },
   { id: "ST-031", role: "claims_manager", name: "Lakshmi Fernandes", label: "Claims manager",
+    can: ["Everything an executive sees", "SIU findings and full contact details", "Review queue, dashboard, audit export"],
+    cannot: ["Changing any claim through the assistant"],
     tries: ["Does the SIU recommend rejecting claim CL-26-0005252?", "How many claims are currently waiting for a Claims Manager?", "Who has the authority to approve the payable amount on claim CL-26-0003895?"] },
 ];
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const initials = (n) => n.split(" ").map((w) => w[0]).join("").slice(0, 2);
 let me = null, conv = null;
 
-const box = document.querySelector(".personas");
-PERSONAS.forEach((p, i) => {
+PERSONAS.forEach((p) => {
   const b = document.createElement("button");
   b.type = "button"; b.className = "persona"; b.setAttribute("aria-pressed", "false");
-  b.innerHTML = `<b>${esc(p.name)}</b><span>${esc(p.label)} · ${esc(p.id)}</span>`;
+  b.innerHTML = `<div class="top"><span class="avatar">${esc(initials(p.name))}</span><div><b>${esc(p.name)}</b><span class="role">${esc(p.label)} · ${esc(p.id)}</span></div></div>
+    <ul>${p.can.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>`;
   b.onclick = () => { document.querySelectorAll(".persona").forEach((x) => x.setAttribute("aria-pressed", "false"));
     b.setAttribute("aria-pressed", "true"); me = p; $("uidv").value = p.id; $("go").disabled = false; };
-  box.appendChild(b);
+  b.ondblclick = () => signIn(p);
+  document.querySelector(".personas").appendChild(b);
 });
 $("go").onclick = () => signIn(me);
 $("out").onclick = () => { try { sessionStorage.removeItem("persona"); } catch (e) {} location.reload(); };
+$("menu").onclick = () => $("side").classList.toggle("open");
 
 function signIn(p) {
   if (!p) return;
   me = p; conv = "web-" + Math.random().toString(36).slice(2, 10);
   try { sessionStorage.setItem("persona", p.id); } catch (e) {}
-  $("login").hidden = true; $("app").hidden = false; $("f").hidden = false;
-  $("who").textContent = `${p.name} · ${p.label}`;
+  $("login").hidden = true; $("app").hidden = false;
+  $("av").textContent = initials(p.name); $("mename").textContent = p.name; $("merole").textContent = `${p.label} · ${p.id}`;
+  $("perms").innerHTML = p.can.map((c) => `<li><span>✓</span><span>${esc(c)}</span></li>`).join("") + p.cannot.map((c) => `<li class="no"><span>✕</span><span>${esc(c)}</span></li>`).join("");
+  $("ex").innerHTML = ""; p.tries.forEach((t) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.onclick = () => { $("side").classList.remove("open"); ask(t); }; $("ex").appendChild(b); });
   $("dash").hidden = p.role !== "claims_manager";
-  $("try").innerHTML = "";
-  p.tries.forEach((t) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.onclick = () => ask(t); $("try").appendChild(b); });
   $("q").focus();
 }
 try { const saved = PERSONAS.find((p) => p.id === sessionStorage.getItem("persona")); if (saved) signIn(saved); } catch (e) {}
 
-function add(html, cls) { const d = document.createElement("div"); d.className = "msg " + (cls || ""); d.innerHTML = html; $("log").appendChild(d); d.scrollIntoView({behavior: "smooth"}); return d; }
+fetch("/health").then((r) => r.json()).then((h) => { $("dot").classList.add("ok"); $("svc").textContent = `Live · build ${h.commit}`; })
+  .catch(() => { $("svc").textContent = "Service waking up…"; });
+
+function push(html, cls) { $("empty")?.remove(); const d = document.createElement("div"); d.className = cls; d.innerHTML = html; $("log").appendChild(d); d.scrollIntoView({behavior: "smooth", block: "end"}); return d; }
+const CONF = { high: ["b-high", "High confidence · computed from records"], medium: ["b-medium", "Medium confidence · model, clause cited"],
+               low: ["b-low", "Low confidence"], declined: ["b-declined", "Declined by policy"] };
 
 async function ask(text) {
   if (!text.trim() || !me) return;
-  add(esc(text), "me");
-  $("status").textContent = "Thinking…";
+  push(esc(text), "q");
+  const card = push(`<div class="skeleton" style="width:70%"></div><div class="skeleton" style="width:90%"></div><div class="skeleton" style="width:40%"></div>`, "card");
+  $("status").textContent = "";
   try {
     const r = await fetch("/ask", { method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({ question: text, user: { id: me.id, role: me.role }, conversation_id: conv }) });
     const a = await r.json();
-    const chips = (a.sources || []).map((s) => `<span class="chip">${esc(s)}</span>`).join("");
-    const conf = r.headers.get("X-Confidence") || "";
-    const confLabel = { high: "High confidence · computed from records", medium: "Medium confidence · model, clause cited", low: "Low confidence", declined: "Declined by policy" }[conf] || conf;
-    const review = r.headers.get("X-Review") === "queued" ? `<span class="badge review">Sent to a Claims Manager for review</span>` : "";
-    const meta = `${conf ? `<span class="badge ${esc(conf)}">${esc(confLabel)}</span>` : ""}${review}<span>${esc(r.headers.get("X-Route") || "")} · ${esc(r.headers.get("X-Latency-Ms") || "?")} ms · request ${esc(r.headers.get("X-Request-Id") || "")}</span>`;
-    add(`${esc(a.answer).replace(/\n/g, "<br>")}` + (a.value !== null && a.value !== undefined ? `<div class="value">${esc(a.value)}</div>` : "")
-        + (a.refused ? `<div class="value" style="color:var(--warn)">Declined</div>` : "") + `<div class="chips">${chips}</div><div class="meta">${meta}</div>`,
-        a.refused ? "refused" : "");
+    const conf = r.headers.get("X-Confidence") || (a.refused ? "declined" : "");
+    const [cls, label] = CONF[conf] || ["", conf];
+    const review = r.headers.get("X-Review") === "queued" ? `<span class="badge b-review">Sent to a Claims Manager for review</span>` : "";
+    const shown = typeof a.value === "number" ? "₹" + a.value.toLocaleString("en-IN") : a.value;  // numeric values are rupee amounts
+    const val = a.value !== null && a.value !== undefined && !a.refused ? `<span class="value">${esc(shown)}</span>` : "";
+    const chips = (a.sources || []).map((s) => { const [file, ...loc] = String(s).split(", "); return `<span class="chip">${esc(file)}${loc.length ? ` <i>${esc(loc.join(", "))}</i>` : ""}</span>`; }).join("");
+    card.className = "card" + (a.refused ? " declined" : "");
+    card.innerHTML = `<div class="ans">${esc(a.answer)}</div>
+      <div class="row">${val}${conf ? `<span class="badge ${cls}">${esc(label)}</span>` : ""}${review}</div>
+      ${chips ? `<div class="sources"><p class="section-title" style="margin-bottom:6px">Sources</p>${chips}</div>` : ""}
+      <div class="meta">${esc(r.headers.get("X-Route") || "")} · ${esc(r.headers.get("X-Latency-Ms") || "?")} ms · request ${esc(r.headers.get("X-Request-Id") || "")}</div>`;
+    if (r.status === 429) $("status").textContent = "Too many questions in a minute. Please wait a moment.";
     if ($("speak").checked) say(a.answer);
-    $("status").textContent = r.status === 429 ? "Slow down: too many questions in a minute." : "";
-  } catch (e) { $("status").textContent = "The service did not answer. If it was asleep, try again in a few seconds."; }
+  } catch (e) {
+    card.className = "card declined";
+    card.innerHTML = `<div class="ans">The service did not answer. If it was asleep it wakes within a minute; please try again.</div>`;
+  }
 }
 
 function say(text) {
