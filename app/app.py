@@ -18,8 +18,11 @@ from fastapi import FastAPI, Response  # noqa: E402
 from fastapi.responses import HTMLResponse, JSONResponse  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
+import time  # noqa: E402
+
 import router  # noqa: E402
 import telemetry  # noqa: E402
+import tracing  # noqa: E402
 from guards import mask_text  # noqa: E402
 
 app = FastAPI(title="LaneSure claims desk assistant")
@@ -75,6 +78,9 @@ def ask(req: Ask, response: Response):
     if isinstance(out.get("value"), str):
         out["value"] = mask_text(out["value"], user["role"])
     audit = telemetry.finish(rec, req.question, out, route, timed_out)
+    tracing.trace(audit, req.question, out, rec.start, time.time())
+    response.headers["X-Confidence"] = audit["confidence"]
+    response.headers["X-Review"] = "queued" if audit["queued_for_review"] else "none"
     response.headers["X-Request-Id"] = rec.id  # the body keeps the contract in hackathon/API.md exactly
     response.headers["X-Route"] = route
     response.headers["X-Latency-Ms"] = str(audit["latency_ms"])
@@ -107,6 +113,35 @@ def review(user_id: str = ""):
     items = telemetry.review_items()
     return {"open": sum(i["status"] == "open" for i in items), "items": items,
             "note": "Held in memory and in app/review_queue.jsonl; cleared when the service restarts."}
+
+
+def _is_manager(user_id):
+    import db
+    st = db.staff(user_id.strip()) if user_id else None
+    return bool(st and st.get("role") == "claims_manager")
+
+
+@app.get("/audit/export")
+def audit_export(user_id: str = "", format: str = "jsonl"):
+    """Download the audit trail (masked; no question text) for compliance review. Claims Managers only."""
+    if not _is_manager(user_id):
+        return JSONResponse(status_code=403, content={"detail": "The audit export is for Claims Managers."})
+    rows = telemetry.audit_records()
+    if format == "csv":
+        import csv
+        import io
+        cols = ["ts", "request_id", "role", "user", "route", "refused", "confidence", "queued_for_review", "sources", "models",
+                "llm_calls", "cache_hits", "tokens_in", "tokens_out", "latency_ms", "timed_out", "code_version", "data_version"]
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(cols)
+        for r in rows:
+            w.writerow([("; ".join(r.get(c) or []) if isinstance(r.get(c), list) else r.get(c)) for c in cols])
+        return Response(buf.getvalue(), media_type="text/csv",
+                        headers={"Content-Disposition": "attachment; filename=lanesure_audit.csv"})
+    body = "\n".join(__import__("json").dumps(r, ensure_ascii=False) for r in rows) + "\n"
+    return Response(body, media_type="application/x-ndjson",
+                    headers={"Content-Disposition": "attachment; filename=lanesure_audit.jsonl"})
 
 
 def _page(name, fallback):

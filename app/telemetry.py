@@ -111,6 +111,7 @@ def finish(r, question, out, route, timed_out=False):
            "cost_inr_at_paid_rates": cost_inr(r.models, r.tokens_in, r.tokens_out),
            "latency_ms": int((time.time() - r.start) * 1000), "timed_out": timed_out,
            "code_version": CODE_VERSION, "data_version": DATA_VERSION}
+    rec["confidence"] = confidence(rec, out)
     rec["queued_for_review"] = bool(maybe_queue(rec, question, out, r.role))
     line = json.dumps(rec, ensure_ascii=False)
     print("audit " + line)
@@ -177,12 +178,31 @@ DATA_VERSION = data_version()
 
 REVIEW_PATH = os.environ.get("REVIEW_LOG", os.path.join(HERE, "review_queue.jsonl"))
 _review = []
+CLAUSE_CITE = ("clause ", "section ", "Schedule ", "Annexure ", "circular ", "sheet ", "item ", "transcript", "image text", "page ")
+
+
+def confidence(rec, out):
+    """How much to trust an answer, from how it was produced (not from the model's own say-so):
+    high   - computed by Python from the claims database and parsed document rules, no model involved
+    medium - written by a model with a value and at least one source that names the deciding clause
+    low    - anything else: no value, no clause-level source, or a fallback. Low answers go to the review queue."""
+    if out.get("refused"):
+        return "declined"
+    if rec["route"] in ("timeout", "error") or out.get("answer", "").startswith("I couldn't confirm"):
+        return "low"
+    if rec["llm_calls"] == 0 and rec["cache_hits"] == 0:
+        return "high"
+    cited = any(any(m in s for m in CLAUSE_CITE) for s in out.get("sources", []))
+    return "medium" if cited and out.get("value") not in (None, "") else "low"
+
+
 REVIEW_RULES = [  # (reason, test on the reply) — answers a person should look at before they are relied on
     ("no model answered in time", lambda out, rec: rec["timed_out"] or out.get("answer", "").startswith("I couldn't confirm")),
     ("service error", lambda out, rec: rec["route"] == "error"),
     ("planted instruction in the record", lambda out, rec: "not acted on it" in out.get("answer", "")),
     ("source document unreadable", lambda out, rec: "cannot be read" in out.get("answer", "") or "could not read" in out.get("answer", "")),
     ("no document holds the answer", lambda out, rec: out.get("value") == "not_found" and rec["route"] == "documents"),
+    ("low confidence", lambda out, rec: rec.get("confidence") == "low"),
 ]
 
 
@@ -204,6 +224,11 @@ def maybe_queue(rec, question, out, role):
         except OSError:
             pass
     return item
+
+
+def audit_records(limit=2000):
+    with _lock:
+        return list(_records[-limit:])
 
 
 def review_items(limit=50):

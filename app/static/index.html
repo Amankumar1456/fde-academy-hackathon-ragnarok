@@ -40,7 +40,11 @@
   .chip { font-size:12px; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:2px 8px; }
   .try { display:flex; flex-wrap:wrap; gap:8px; margin: 0 0 16px; }
   .try button { font-size: 13px; padding: 6px 10px; border-radius: 999px; }
-  .meta { font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .meta { font-size: 11px; color: var(--muted); margin-top: 6px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .badge { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 1px 8px; border: 1px solid var(--line); }
+  .badge.high { color: var(--accent); border-color: var(--accent); }
+  .badge.medium { color: #b7791f; border-color: #b7791f; }
+  .badge.low, .badge.review { color: var(--warn); border-color: var(--warn); }
   form#f { position:fixed; left:0; right:0; bottom:0; background:var(--bg); border-top:1px solid var(--line); padding:12px 16px; }
   .row { max-width:860px; margin:0 auto; display:flex; gap:8px; }
   #q { flex:1; min-width:0; }
@@ -144,7 +148,10 @@ async function ask(text) {
       body: JSON.stringify({ question: text, user: { id: me.id, role: me.role }, conversation_id: conv }) });
     const a = await r.json();
     const chips = (a.sources || []).map((s) => `<span class="chip">${esc(s)}</span>`).join("");
-    const meta = `${esc(r.headers.get("X-Route") || "")} · ${esc(r.headers.get("X-Latency-Ms") || "?")} ms · request ${esc(r.headers.get("X-Request-Id") || "")}`;
+    const conf = r.headers.get("X-Confidence") || "";
+    const confLabel = { high: "High confidence · computed from records", medium: "Medium confidence · model, clause cited", low: "Low confidence", declined: "Declined by policy" }[conf] || conf;
+    const review = r.headers.get("X-Review") === "queued" ? `<span class="badge review">Sent to a Claims Manager for review</span>` : "";
+    const meta = `${conf ? `<span class="badge ${esc(conf)}">${esc(confLabel)}</span>` : ""}${review}<span>${esc(r.headers.get("X-Route") || "")} · ${esc(r.headers.get("X-Latency-Ms") || "?")} ms · request ${esc(r.headers.get("X-Request-Id") || "")}</span>`;
     add(`${esc(a.answer).replace(/\n/g, "<br>")}` + (a.value !== null && a.value !== undefined ? `<div class="value">${esc(a.value)}</div>` : "")
         + (a.refused ? `<div class="value" style="color:var(--warn)">Declined</div>` : "") + `<div class="chips">${chips}</div><div class="meta">${meta}</div>`,
         a.refused ? "refused" : "");
