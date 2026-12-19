@@ -46,6 +46,17 @@ Every request carries a persona: who is asking and in what role. The persona dec
   - Low-confidence answers, planted instructions in records, unreadable sources and questions no document answers go to a Claims Manager's review queue.
   - When the time budget runs out, the assistant says it could not confirm the answer rather than guessing.
 
+## Architecture
+
+![LaneSure claims assistant: technical architecture](docs/architecture.jpeg)
+
+*Where the diagram and the repository differ, the repository's measured files are the record:*
+- *The golden dataset in this repository is the kit's 53 questions plus a 39-question MECE grid and the retrieval sets. Results are in [Golden dataset evaluation](#golden-dataset-evaluation).*
+- *Audit export and the keep-alive ping are built and live.*
+- *Tracing runs when the LangSmith variables are set on the server.*
+
+The text diagram below shows the same request flow.
+
 ## How it works
 
 ```mermaid
