@@ -168,7 +168,8 @@
     <div class="topbar">
       <div style="display:flex;align-items:center;gap:10px"><button class="btn menu" id="menu" type="button" aria-label="Open menu">☰</button><b>Assistant</b></div>
       <div class="status"><span class="dot" id="dot"></span><span id="svc">Checking service…</span>
-        <label style="display:flex;align-items:center;gap:6px;margin-left:12px"><input type="checkbox" id="speak" checked> Read answers aloud</label></div>
+        <label style="display:flex;align-items:center;gap:6px;margin-left:12px"><input type="checkbox" id="speak" checked> Read answers aloud</label>
+        <label style="display:flex;align-items:center;gap:6px;margin-left:12px" title="Experimental: talk without pressing anything. Chrome or Edge."><input type="checkbox" id="hands"> Hands-free <span class="badge b-medium" style="font-size:10px;padding:0 6px">beta</span></label></div>
     </div>
     <div id="log" aria-live="polite">
       <div class="empty" id="empty">
@@ -269,18 +270,20 @@ async function ask(text) {
       ${chips ? `<div class="sources"><p class="section-title" style="margin-bottom:6px">Sources</p>${chips}</div>` : ""}
       <div class="meta">${esc(r.headers.get("X-Route") || "")} · ${esc(r.headers.get("X-Latency-Ms") || "?")} ms · request ${esc(r.headers.get("X-Request-Id") || "")}</div>`;
     if (r.status === 429) $("status").textContent = "Too many questions in a minute. Please wait a moment.";
-    if ($("speak").checked) say(a.answer);
+    if ($("speak").checked || handsFree) await new Promise((res) => say(a.answer, res));
   } catch (e) {
     card.className = "card declined";
     card.innerHTML = `<div class="ans">The service did not answer. If it was asleep it wakes within a minute; please try again.</div>`;
   }
 }
 
-function say(text) {
-  if (!("speechSynthesis" in window)) return;
+function say(text, done) {
+  if (!("speechSynthesis" in window)) { done && done(); return; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(String(text).replace(/₹/g, "rupees ").replace(/\(.*?\)/g, ""));
-  u.lang = "en-IN"; u.rate = 1.02; speechSynthesis.speak(u);
+  u.lang = "en-IN"; u.rate = 1.02;
+  u.onend = () => done && done(); u.onerror = () => done && done();
+  speechSynthesis.speak(u);
 }
 
 // Voice in: the browser's Web Speech API (free, Chrome or Edge). Voice out: speechSynthesis. No keys, no server audio.
@@ -298,6 +301,35 @@ $("mic").onclick = () => {
   rec.start();
 };
 $("f").onsubmit = (e) => { e.preventDefault(); const t = $("q").value; $("q").value = ""; ask(t); };
+
+// Hands-free mode (experimental, off by default): listen -> ask -> read the answer -> listen again, until switched off.
+// It drives the same ask() as typing, so the /ask contract and the typed flow are unchanged.
+let handsFree = false, hfRec = null;
+function hfListen() {
+  if (!handsFree) return;
+  hfRec = new Rec(); hfRec.lang = "en-IN"; hfRec.interimResults = true; hfRec.continuous = false;
+  let heard = "";
+  $("mic").classList.add("on"); $("status").textContent = "Hands-free: listening… (say your question)";
+  hfRec.onresult = (e) => { heard = Array.from(e.results).map((r) => r[0].transcript).join(" "); $("q").value = heard; };
+  hfRec.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { stopHandsFree("Microphone permission is needed for hands-free mode."); } };
+  hfRec.onend = async () => {
+    $("mic").classList.remove("on");
+    if (!handsFree) return;
+    if (heard.trim()) { $("q").value = ""; $("status").textContent = "Hands-free: thinking…"; await ask(heard); }
+    setTimeout(hfListen, 250);  // listen again: after the answer has been read out, or after silence
+  };
+  try { hfRec.start(); } catch (err) { setTimeout(hfListen, 500); }
+}
+function stopHandsFree(msg) {
+  handsFree = false; $("hands").checked = false;
+  try { hfRec && hfRec.abort(); } catch (e) {}
+  speechSynthesis.cancel(); $("mic").classList.remove("on"); $("status").textContent = msg || "";
+}
+$("hands").onchange = () => {
+  if (!$("hands").checked) return stopHandsFree("Hands-free off.");
+  if (!Rec) { $("hands").checked = false; $("status").textContent = "Hands-free needs Chrome or Edge."; return; }
+  handsFree = true; hfListen();
+};
 </script>
 </body>
 </html>
