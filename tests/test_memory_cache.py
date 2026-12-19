@@ -84,3 +84,30 @@ def test_rate_limit_review_queue_and_versions(monkeypatch):
     assert rec["queued_for_review"] and rec["code_version"] and rec["data_version"]
     item = telemetry.review_items(1)[0]
     assert "planted instruction in the record" in item["reasons"]
+
+
+def test_exception_in_another_document_is_linked_without_a_clause_id():
+    import docs
+    rule = docs.Chunk("01_Wording.pdf", "clause T1", "T1 Towing after an accident is reimbursed up to 1,500 rupees per claim.",
+                      doc_type="wording", version="v9")
+    other = docs.Chunk("01_Wording.pdf", "clause T2", "T2 Glass is replaced without depreciation.", doc_type="wording", version="v9")
+    # a different document, different words, no clause ID: only the subject ties it to T1
+    exc = docs.Chunk("Circular_99.pdf", "circular LS/CL/2026/99",
+                     "1. In hill districts, towing after an accident is reimbursed up to 3,000 rupees per claim instead of "
+                     "the usual limit, because roads are longer.", doc_type="circular", version="LS/CL/2026/99")
+    filler = [docs.Chunk("01_Wording.pdf", f"clause F{i}", text, doc_type="wording", version="v9") for i, text in enumerate([
+        "F1 A claim is intimated within 48 hours of the loss.", "F2 Documents needed are the claim form and the licence.",
+        "F3 An estimate above 50,000 needs a physical survey.", "F4 Cashless repair is available only at a network garage.",
+        "F5 The compulsory deductible is deducted from every claim.", "F6 The NCB is lost after a paid claim."])]
+    links = docs.build_exception_links([rule, other, exc] + filler, min_score=1.0)
+    assert exc in links.get(id(rule), [])
+    assert exc not in links.get(id(other), [])
+
+
+def test_real_relief_circular_reaches_the_intimation_clause():
+    import docs
+    f1 = [c for c in docs.CHUNKS if c.doc_type == "wording" and c.locator == "clause F1" and c.version == "v3"][0]
+    linked = [e.version for e in docs.EXCEPTION_LINKS.get(id(f1), [])]
+    assert "LS/CL/2026/41" in linked  # the circular never names clause F1, yet it varies it
+    extra = docs.expand([f1], wording="v3")
+    assert any(c.version == "LS/CL/2026/41" for c in extra)
