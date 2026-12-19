@@ -581,10 +581,84 @@ def _addons():
 ADDONS = _addons()
 
 
-def expand(hits, wording=None, role="claims_executive", limit=5):
+# ---------- exception links: rule A in one document, its exception or amendment in another ----------
+# A circular, endorsement, addendum, manual or SOP passage that varies a rule often never names the rule's clause
+# ("a claim intimated within 30 days ... whatever the wording's intimation clause says"). Ranking alone can leave it
+# outside the top k. So at ingest each exception-like passage is linked to the base clauses it modifies, and at
+# query time any retrieved base clause brings its linked exceptions with it; the precedence rules (latest valid
+# circular, approved endorsements, governing wording) then decide which one wins.
+
+EXCEPTION_CUE = re.compile(r"\b(except|exception|notwithstanding|instead of|in place of|replaces?|revised?|revises|"
+                           r"amend\w*|overrides?|whatever the|treated as|lowers?|raises?|is withdrawn|varied by)\b", re.I)
+EXCEPTION_TYPES = ("circular", "manual", "sop", "addon_wording", "rate_addendum", "regional_memo")
+BASE_TYPES = ("wording", "addon_wording", "manual", "sop")
+_REF = re.compile(r"\b(?:clause|clauses)\s+([A-Z]\d{1,2}[A-Z]?)\b|\bSOP section (\d{1,2})\b|\b(?:section|sections)\s+(\d{1,2}\.\d{1,2})\b|"
+                  r"\b(Schedule [A-C])\b|\b(Annexure [A-E])\b")
+
+
+def build_exception_links(chunks, min_ratio=0.85, top=2, min_score=8.0):
+    """Return {id(base chunk): [exception chunks]}. Pure function of the chunk list, so it can be tested alone.
+    Links come from explicit references where the exception names the clause, else from subject matching: BM25 of the
+    exception's own words over the base clauses of other documents, keeping clauses within `min_ratio` of the best."""
+    links = {}
+    bases = [c for c in chunks if c.doc_type in BASE_TYPES and c.status not in EXCLUDED and c.locator not in ("header",)]
+    if not bases:
+        return links
+    index = BM25Okapi([tokens(f"{c.title} {c.locator} {c.text}", expand=False) for c in bases])
+    for ex in chunks:
+        if ex.doc_type not in EXCEPTION_TYPES or ex.status in EXCLUDED or not EXCEPTION_CUE.search(ex.text):
+            continue
+        if (ex.doc_type == "manual" and ex.locator.startswith("section 1.")) or ex.locator in ("header", "whole file"):
+            continue  # definitions are linked separately (DEFINITIONS); title pages state no rule
+        targets = []
+        for m in _REF.finditer(ex.text):
+            clause, sop, sec, sched, annex = m.groups()
+            if clause:
+                targets += [b for b in bases if b.locator == f"clause {clause}" and b.file != ex.file]
+            elif sop:
+                targets += [b for b in bases if b.doc_type == "sop" and b.locator == f"section {sop}"]
+            elif sec:
+                targets += [b for b in bases if b.doc_type == "manual" and b.locator == f"section {sec}" and b.file != ex.file]
+            elif sched:
+                targets += [b for b in bases if b.locator == sched and b.doc_type == "wording"]
+        if not targets:  # no clause named: match each exception sentence (with the one before it) on its subject
+            sents = [s for s in re.split(r"(?<=[.;])\s+", ex.text) if s.strip()]
+            others = [i for i, b in enumerate(bases) if b.file != ex.file]  # an exception varies another document
+            for k, s in enumerate(sents):
+                if not EXCEPTION_CUE.search(s):
+                    continue
+                subject = " ".join(sents[max(0, k - 1):k + 1])
+                subject = re.sub(r"\d{1,2} \w+ \d{4}|Circular LS/CL/\S+|Date:[^.]*|To:[^.]*", " ", subject)
+                scores = index.get_scores(tokens(subject, expand=False))
+                order = sorted(others, key=lambda i: -scores[i])
+                if not order or scores[order[0]] < min_score:
+                    continue  # too weak a match to claim a link
+                best, groups = scores[order[0]], []
+                for i in order:
+                    if scores[i] < min_ratio * best:
+                        break
+                    key = (bases[i].doc_type, bases[i].locator)  # one clause across wording versions is one group
+                    if key not in groups:
+                        if len(groups) == top:
+                            break
+                        groups.append(key)
+                    targets.append(bases[i])
+        for b in targets:
+            lst = links.setdefault(id(b), [])
+            if ex not in lst:
+                lst.append(ex)
+    return links
+
+
+EXCEPTION_LINKS = build_exception_links(CHUNKS)
+
+
+def expand(hits, wording=None, role="claims_executive", limit=6):
     """Follow cross-references from the top hits: Schedule and clause references to the governing wording, manual
     sections, Annexure C when an endorsement or dagger note is mentioned, cited circulars, and defined terms."""
     want, seen = [], {id(h) for h in hits}
+    for h in hits:  # exceptions and amendments linked at ingest come first: they can change the answer
+        want.extend(EXCEPTION_LINKS.get(id(h), []))
     for h in hits:
         same_file = h.file
         for m in XREF.finditer(h.text):
