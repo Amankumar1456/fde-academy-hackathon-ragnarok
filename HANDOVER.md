@@ -14,7 +14,8 @@ Written for the next developer and their coding agent. Read this file first, the
 | Item | State |
 |---|---|
 | Live URL | https://fde-academy-hackathon-ragnarok-x1s1.onrender.com (Render free tier, Docker, auto-deploys on every push to `main`) |
-| Live scorecard | **110 of 110** on commit 1524805 (`SCORECARD.md`, answers in `eval/answers_live_final.jsonl`). An earlier live run scored 100/110 (`eval/answers_live.jsonl`) |
+| Live scorecard | **110 of 110** on the final build ab8c7e3 (`SCORECARD.md`, answers in `eval/answers_live_golden_kit.jsonl`); also 110/110 on 1524805, and 100/110 on the first live run |
+| Golden dataset (live) | Kit 110/110, MECE grid 38/39 (97%), across 92 requests with p50 497 ms, p95 1.3 s, 0 errors (`eval/live_metrics.json`) |
 | Model off | 70 of 110 (`eval/SCORECARD_no_model.md`): every Level 4 scenario is answered by Python |
 | Retrieval | deciding clause in context for 100% of tuning and held-out questions (`eval/retrieval_results*.md`) |
 | Storage on Render | `/health` shows `upstash-redis` and `supabase` (memory and cache survive redeploys) |
@@ -110,9 +111,13 @@ Note: `/review` and `/ask` trust the user id and role in the request. That follo
 - Manager-only audit export: `/audit/export?user_id=ST-031&format=csv|jsonl`.
 - LangSmith tracing (`app/tracing.py`): one masked run per request, project `lanesure-claims-desk`. It works from the laptop. **On Render it needs the four `LANGSMITH_*` variables added** (names in `.env.example`; the key is in the laptop's `app/.env`).
 
-Still open:
-1. UI polish pass (in progress).
-2. 8:15 wrap-up: a fresh golden-dataset run on the live URL (kit scenarios plus MECE grid), with README numbers updated only if good, and the final push.
+- UI redesign: sign-in page and chat (persona permissions, confidence and review badges, source chips), with the dashboard restyled to match.
+- Final golden-dataset run on the live URL, with the README updated from it.
+
+Nothing is left in progress. Ideas for later:
+- Fix the Hinglish add-on grid miss (G-AO-HI).
+- Persist the review queue in Supabase.
+- Add real SSO.
 
 **Only a human can do these:**
 - Add `LANGSMITH_TRACING`, `LANGSMITH_API_KEY`, `LANGSMITH_ENDPOINT` and `LANGSMITH_PROJECT` in Render's Environment tab, so live requests are traced too.

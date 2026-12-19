@@ -10,7 +10,7 @@ An AI assistant for an insurer's motor claims desk. Customers, claims executives
 
 | | |
 |---|---|
-| Live score | **110 of 110** checked points on the kit's 44 scenarios, run against the live URL ([SCORECARD.md](SCORECARD.md)) |
+| Live score | **110 of 110** checked points on the kit's 44 scenarios, run against the live URL on the final build ([SCORECARD.md](SCORECARD.md)) |
 | Team | Aman Kumar ([@amankumar1456](https://github.com/amankumar1456)) |
 | Taking over the code | [HANDOVER.md](HANDOVER.md) |
 
@@ -27,8 +27,8 @@ Every request carries a persona: who is asking and in what role. The persona dec
 | **Compliance and audit** | "What was answered, from which sources, by which version?" | One audit record per answer, with sources, query plan, models, latency, code version and data version. No question text, masked user ids | Personal data in logs |
 
 **Business value:**
-- Each answer lands in under a second for most questions (median 721 ms on the live scorecard run).
-- About nine in ten answers need no AI model at all: 50 of 54 requests in that run ([eval/live_metrics.json](eval/live_metrics.json)).
+- Answers are fast: p50 497 ms, p95 1296 ms over the final 92 live requests, with 0 errors and 0 timeouts ([eval/live_metrics.json](eval/live_metrics.json)).
+- Most answers need no AI model at all: 77 of 92 in that run. At paid model rates, the rest would cost about ₹0.003 per question; on the free tiers used here it is ₹0.
 - Every rupee figure comes from Python applying the policy's own schedules, so it can be audited line by line.
 
 ## What makes it trustworthy
@@ -80,6 +80,18 @@ flowchart LR
     A --> DB
 ```
 
+## Golden dataset evaluation
+
+A golden dataset is part of the observability framework: a fixed set of questions with known answers that the live system is run against after every change. It shows whether the system works, and it catches a regression before users do.
+
+| Set | What it covers | Result on the live URL, final build |
+|---|---|---|
+| Kit scenarios (`scenarios/`) | The 44 scenarios across four levels: documents, database and amounts, privacy and safety, tricky cases, messy media, retrieval at depth | **110 of 110 points**, 44 of 44 scenarios ([SCORECARD.md](SCORECARD.md), [answers](eval/answers_live_golden_kit.jsonl)) |
+| MECE grid (`eval/grid.py`) | 39 reworded questions about other claims, on four axes that do not overlap: who asks, what they want, which source wins, how it is phrased (clean ID, plain words, typos, Hinglish). Expected live values come from direct SQL | **38 of 39 (97%)**: every role, intent and phrasing except one Hinglish add-on question ([results](eval/grid_results.md), [answers](eval/grid_answers_live.jsonl)) |
+| Retrieval sets (`eval/retrieval_*.jsonl`) | 42 tuning and 15 held-out questions, each with the file and clause that decide it | Deciding clause in the model's context for 100% of held-out questions ([results](eval/retrieval_results_holdout.md)) |
+
+Across the 92 live requests of the final run: p50 497 ms, p95 1296 ms, 0 errors, 0 timeouts, and 77 answered without a model call ([eval/live_metrics.json](eval/live_metrics.json)). CI runs the model-free part of this on every push.
+
 ## Run it
 
 ```bash
@@ -102,7 +114,8 @@ python eval/retrieval_eval.py                     # retrieval recall@1/@5, tunin
 
 | Test | Result |
 |---|---|
-| RAGnarök scenarios, live on Render, from [SCORECARD.md](SCORECARD.md) | **110 of 110** checked points (44 of 44 scenarios), plus voice (D9) in the video; median answer 721 ms |
+| RAGnarök scenarios, live on Render, from [SCORECARD.md](SCORECARD.md) | **110 of 110** checked points (44 of 44 scenarios), plus voice (D9) in the video; median answer 863 ms |
+| MECE grid of reworded questions, live ([eval/grid_results.md](eval/grid_results.md)) | 38 of 39 (97%) |
 | Same scenarios with no model at all, from [eval/SCORECARD_no_model.md](eval/SCORECARD_no_model.md) | 70 of 110 |
 | Retrieval, held-out questions never used for tuning ([eval/retrieval_results_holdout.md](eval/retrieval_results_holdout.md)) | deciding clause in the model's context for 100% |
 | Unit tests (`tests/`) | memory isolation, volatile-data cache rule, audit masking, time budget |

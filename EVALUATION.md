@@ -4,12 +4,13 @@ Every number below comes from a file in this repository, named next to it.
 
 ## Scorecard
 
-Final live run against https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/ask on commit 1524805, made with the
-kit's `tools/runner.py` and `tools/score.py` (`SCORECARD.md`; answers in `eval/answers_live_final.jsonl`):
+Final live run against https://fde-academy-hackathon-ragnarok-x1s1.onrender.com/ask on commit ab8c7e3 (the final build), made with
+the kit's `tools/runner.py` and `tools/score.py` (`SCORECARD.md`; answers in `eval/answers_live_golden_kit.jsonl`; the
+first 110/110 run, on commit 1524805, is in `eval/answers_live_final.jsonl`):
 **110 of 110 checked points**, 44 of 44 scenarios. Level 1: 7 of 7. Level 2: 28 of 28. Level 3: 51 of 51.
-Level 4: 24 of 24. Voice (D9, 4 points) is shown in the video. Median answer time 721 ms; the service's own
-`/metrics` for that run (`eval/live_metrics.json`): p50 328 ms, p95 1291 ms,
-50 of 54 requests answered without a model call, 0 timed out.
+Level 4: 24 of 24. Voice (D9, 4 points) is shown in the video. Median answer time 863 ms. The service's own
+`/metrics` for this run plus the MECE grid, 92 requests (`eval/live_metrics.json`): p50 497 ms, p95 1296 ms,
+77 of 92 answered without a model call, 0 errors, 0 timed out.
 
 ### Earlier live run (commit d63d4da): 100 of 110
 
@@ -107,7 +108,8 @@ Expected live values come from direct SQL against the claims database, not from 
 | Run | All | By intent: fact / calculation / status / refuse | By phrasing: exact / plain / messy / Hinglish |
 |---|---|---|---|
 | First run, before fixes | 32 of 39 (82%) | 18/18, 1/2, 7/10, 6/9 | 12/12, 15/18, 2/5, 3/4 |
-| After six fixes by kind of question (`eval/grid_results.md`) | 39 of 39 (100%) | 18/18, 2/2, 10/10, 9/9 | 12/12, 18/18, 5/5, 4/4 |
+| After six fixes by kind of question, run on this laptop | 39 of 39 (100%) | 18/18, 2/2, 10/10, 9/9 | 12/12, 18/18, 5/5, 4/4 |
+| Live URL, final build ab8c7e3 (`eval/grid_results.md`, `eval/grid_answers_live.jsonl`) | 38 of 39 (97%) | 17/18, 2/2, 10/10, 9/9 | 12/12, 18/18, 5/5, 3/4 |
 
 Every document-rule case passed on the first run: wording version by date, add-on, manual and circular chain. The seven failures were all about understanding the request:
 - Claim IDs written loosely (`cl 26 0001572`).
@@ -119,7 +121,7 @@ Every document-rule case passed on the first run: wording version by date, add-o
 
 Each was fixed for the whole kind of question in `app/docs.py` (ID normalisation), `app/router.py` and `app/guards.py`. None was fixed per question. After the fixes, the kit's model-off score stayed at 70 of 110, and the kit's two declined questions are still the only kit questions the guards refuse.
 
-Caveat: the grid was used to find these fixes, so the 100% is no longer a held-out figure. The first run's 82% is the fair one.
+Caveat: the grid was used to find these fixes, so the 100% is no longer a held-out figure. The first run's 82% is the fair one. On the live URL, one Hinglish add-on question ("Nil Dep mein battery ka depreciation katega kya?", expected yes under clause N2) was answered wrongly by the model.
 
 ## One improvement you measured
 
