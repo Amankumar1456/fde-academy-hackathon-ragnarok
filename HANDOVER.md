@@ -106,10 +106,16 @@ Done overnight (pushed and verified on Render):
 
 Note: `/review` and `/ask` trust the user id and role in the request. That follows the kit's contract (users are treated as already signed in); production needs real authentication.
 
+- Confidence on every answer (`X-Confidence`: high, medium, low or declined), with low-confidence answers queued for review (`X-Review`).
+- Manager-only audit export: `/audit/export?user_id=ST-031&format=csv|jsonl`.
+- LangSmith tracing (`app/tracing.py`): one masked run per request, project `lanesure-claims-desk`. It works from the laptop. **On Render it needs the four `LANGSMITH_*` variables added** (names in `.env.example`; the key is in the laptop's `app/.env`).
+
 Still open:
-3. Optional LangSmith tracing.
+1. UI polish pass (in progress).
+2. 8:15 wrap-up: a fresh golden-dataset run on the live URL (kit scenarios plus MECE grid), with README numbers updated only if good, and the final push.
 
 **Only a human can do these:**
+- Add `LANGSMITH_TRACING`, `LANGSMITH_API_KEY`, `LANGSMITH_ENDPOINT` and `LANGSMITH_PROJECT` in Render's Environment tab, so live requests are traced too.
 - Record the 8 to 10 minute video (a teammate is doing it from `docs/VIDEO_SCRIPT.md`), and add its link to the README table.
 - Take screenshots for `screenshots/`: the working product, the scorecard, and one build moment.
 - Write `TEAM.md` if two people built this.
