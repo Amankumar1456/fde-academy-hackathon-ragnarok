@@ -182,8 +182,9 @@ MEDIA_CACHE = os.path.join(HERE, "media_cache")
 
 def normalise_ids(text):
     """Speech-to-text and OCR run claim and policy numbers together ("CL260003158"); restore the record format."""
-    text = re.sub(r"\bCL[- ]?(\d{2})[- ]?(\d{7})\b", r"CL-\1-\2", text)
-    return re.sub(r"\bLS[- ]?PC[- ]?(\d{2})[- ]?(\d{6})\b", r"LS-PC-\1-\2", text)
+    text = re.sub(r"\bCL[-\s]?(\d{2})[-\s]?(\d{7})\b", r"CL-\1-\2", text, flags=re.I)
+    text = re.sub(r"\bLS[-\s]?PC[-\s]?(\d{2})[-\s]?(\d{6})\b", r"LS-PC-\1-\2", text, flags=re.I)
+    return re.sub(r"\bG[-\s]?(\d{3})\b", r"G-\1", text, flags=re.I) if re.search(r"\bgarage\b|\bG[-\s]\d{3}\b", text, re.I) else text
 
 
 def redact_secrets(text):

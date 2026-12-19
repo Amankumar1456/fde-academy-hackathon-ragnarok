@@ -59,7 +59,7 @@ def tagged(out, kind, claim_no=None):
 
 
 def _handle(question, user, conversation_id=None):
-    q = question.strip()
+    q = docs.normalise_ids(question.strip())  # "cl 26 0001572" -> "CL-26-0001572" before anything reads the question
     if user["role"] not in ROLES:
         return tagged(refuse("I can only help signed-in customers and claims staff."), "refusal")
     why = refusal_reason(q)
@@ -84,7 +84,8 @@ def _handle(question, user, conversation_id=None):
         out = claim_question(q, user, claim_no)
         return tagged(out, out.pop("_kind", "claim_docs"), None if out.get("refused") else claim_no)
         return claim_question(q, user, claim_no)
-    if has(q, r"\bhow many (?:\w+ ){0,2}claims\b", r"\bnumber of (?:\w+ ){0,2}claims\b", r"\bcount (?:of |the )?(?:\w+ )?claims\b"):
+    if has(q, r"\bhow many (?:\w+ ){0,2}claims\b", r"\bnumber of (?:\w+ ){0,2}claims\b", r"\bcount (?:of |the )?(?:\w+ )?claims\b",
+           r"\bkitne (?:\w+ ){0,3}claims?\b"):
         return tagged(count_claims(q, user), "count")
     if user["role"] == "customer" and has(q, r"(?:status|progress|where|update)\b.{0,25}\bmy claims?\b",
                                           r"\bmy claims?\b.{0,20}\b(?:status|progress|update)"):
@@ -141,13 +142,15 @@ def claim_question(q, user, claim_no):
             telemetry.plan_docs(rules="clause F1 of the governing wording, varied by relief circulars in force",
                                 arithmetic="python")
             return reply(r["answer"], r["value"], r["sources"])
-    if has(q, r"authority", r"who (?:can|may|should|will|has to|must) approve", r"who approves", r"approver"):
+    if has(q, r"authority", r"who (?:can|may|should|will|has to|must) (?:approve|sign off|sign-off|okay|authori[sz]e)",
+           r"who approves", r"approver", r"\bsigns? off\b", r"\bsign-off\b"):
         return approver_answer(c)
     if has(q, r"\bpaid\b", r"payment") and not has(q, r"will", r"payable", r"how much will"):
         return paid(c)
     if has(q, r"how much", r"payable", r"\bpay\b", r"\bowe\b", r"amount", r"calculate", r"work out", r"settle for"):
         return payable_answer(c, user)
-    if has(q, r"\bstatus\b", r"\bwhere is (?:my|the|this|his|her) claim", r"\bprogress\b", r"what(?:'s| is) happening"):
+    if has(q, r"\bstatus\b", r"\bstaus\b", r"\bwhere (?:is )?(?:my|the|this|his|her) claim", r"\bprogress\b",
+           r"what(?:'s| is) happening", r"\bgot to\b", r"\bwhat stage\b", r"\bupdate on (?:my|the) claim"):
         return status(c, user)
     return document_question(q, user, c)
 

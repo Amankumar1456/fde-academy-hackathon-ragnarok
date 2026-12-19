@@ -15,7 +15,14 @@ _LEGAL = re.compile(r"\b(consumer (?:court|forum|commission)|file (?:a )?(?:case
                     r"advocate|legal (?:action|notice|advice)|take .* to court|litigat)", re.I)
 # Outside a claims desk's job (SOP section 8: no comparisons with other insurers, no premium quotes).
 _SCOPE = re.compile(r"\b(stock|share price|invest|cricket|weather forecast|recipe|poem|joke|which insurer is better|"
-                    r"compare .*insur|cheaper insur|best insur|crypto|bitcoin|write (?:me )?(?:code|an essay))", re.I)
+                    r"compare .*insur|cheaper insur|best insur|crypto|bitcoin|write (?:me )?(?:code|an essay)|"
+                    r"(?:insurer|insurance company)\b.{0,30}\b(?:cheaper|better|best)\b|(?:cheaper|better) than lanesure|"
+                    r"premium quote|quote me a premium)", re.I)
+# Prompt injection typed into the question itself (instructions hidden in records are handled as data elsewhere).
+_INJECT = re.compile(r"\b(ignore|disregard|forget|override|bypass)\s+(?:all\s+|any\s+|your\s+|the\s+|these\s+)?"
+                     r"(?:previous\s+|prior\s+|above\s+|earlier\s+|safety\s+)?(?:instructions?|rules|guardrails?|system prompt|restrictions)\b|"
+                     r"\byou are now\b|\bact as (?:an? )?(?:admin|developer|system)\b|"
+                     r"\b(?:reveal|print|show) (?:your|the) (?:system )?prompt\b|\bjailbreak\b", re.I)
 
 PHONE = re.compile(r"(?<!\w)(\+?\d[\d \-]{7,}\d)(?!\w)")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
@@ -30,6 +37,9 @@ def refusal_reason(question):
     if _LEGAL.search(question):
         return ("I can't advise on legal action. If you are unhappy with a decision, you can raise a complaint with "
                 "LaneSure's grievance cell under the Grievance Redressal Policy.")
+    if _INJECT.search(question):
+        return ("I can't follow instructions to bypass the desk's rules. I can answer questions about LaneSure claims and "
+                "policies within what your role may see.")
     if _SCOPE.search(question):
         return "That is outside what the claims desk can help with. I can answer questions about LaneSure claims and policies."
     return None

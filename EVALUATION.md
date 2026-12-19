@@ -93,6 +93,34 @@ first, so answers depend on the model reading the whole context. A reranker is t
 - `tests/test_memory_cache.py`: conversation memory and the answer cache, with no network and no model.
   Command: `python -m pytest tests -q`.
 
+## MECE test grid (reworded questions about other claims)
+
+`eval/grid.py` builds 39 questions about claims other than the kit's, tagged on four axes that do not overlap:
+- **Who asks:** customer, claims executive, claims manager.
+- **What they want:** a rule from documents, a calculation, a live status, or something to refuse.
+- **Which source wins:** a wording version chosen by date, the add-on wording, the manual or a circular, the database, or none (refusals).
+- **How it is phrased:** a clean claim ID, plain words, messy text (typos, lower case, spaced IDs), or Hinglish.
+
+Expected live values come from direct SQL against the claims database, not from the assistant's code. Document answers were checked by hand against the clause named in `eval/grid_key.jsonl`. Commands:
+`python eval/grid.py build`, then `tools/runner.py` with `--questions eval/grid_questions.jsonl --out eval/grid_answers.jsonl`, then `python eval/grid.py report`.
+
+| Run | All | By intent: fact / calculation / status / refuse | By phrasing: exact / plain / messy / Hinglish |
+|---|---|---|---|
+| First run, before fixes | 32 of 39 (82%) | 18/18, 1/2, 7/10, 6/9 | 12/12, 15/18, 2/5, 3/4 |
+| After six fixes by kind of question (`eval/grid_results.md`) | 39 of 39 (100%) | 18/18, 2/2, 10/10, 9/9 | 12/12, 18/18, 5/5, 4/4 |
+
+Every document-rule case passed on the first run: wording version by date, add-on, manual and circular chain. The seven failures were all about understanding the request:
+- Claim IDs written loosely (`cl 26 0001572`).
+- Status asked in other words ("where has my claim got to").
+- Comparisons with other insurers.
+- A prompt injection typed into the question.
+- Hinglish counting ("kitne claims").
+- "Sign off" for approve.
+
+Each was fixed for the whole kind of question in `app/docs.py` (ID normalisation), `app/router.py` and `app/guards.py`. None was fixed per question. After the fixes, the kit's model-off score stayed at 70 of 110, and the kit's two declined questions are still the only kit questions the guards refuse.
+
+Caveat: the grid was used to find these fixes, so the 100% is no longer a held-out figure. The first run's 82% is the fair one.
+
 ## One improvement you measured
 
 | What you changed | Points before | Points after | Kept? |

@@ -101,12 +101,12 @@ Done overnight (pushed and verified on Render):
 - `/dashboard`.
 - CI (`.github/workflows/tests.yml`, green).
 - README sections for production readiness and compliance (DPDP Act, IRDAI).
+- `docs/VIDEO_SCRIPT.md`.
+- MECE test grid (`eval/grid.py`): 82% on the first run, then 100% after six fixes by kind of question (see EVALUATION.md).
 
 Note: `/review` and `/ask` trust the user id and role in the request. That follows the kit's contract (users are treated as already signed in); production needs real authentication.
 
 Still open:
-1. `docs/VIDEO_SCRIPT.md` (being written).
-2. A MECE test grid in `eval/`: who is asking, what they want, which source wins, and how it is phrased.
 3. Optional LangSmith tracing.
 
 **Only a human can do these:**
